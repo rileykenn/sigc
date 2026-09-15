@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import SocialLinks from '@/components/SocialLinks';
+import { getSettings } from '@/lib/content';
 
 const golfLinks = [
   { name: 'Course', href: '/course' },
@@ -27,7 +28,8 @@ const bottomLink =
 
 const columnHeading = 'text-sm font-medium text-sand-50';
 
-export default function Footer() {
+export default async function Footer() {
+  const s = await getSettings();
   return (
     <footer className="bg-navy-950 text-sand-50">
       <div className="mx-auto max-w-6xl px-6 py-14 sm:py-16">
@@ -45,7 +47,7 @@ export default function Footer() {
               Sussex Inlet Golf Club
             </p>
             <p className="mt-2 text-sm text-sand-50/75">Community owned since 1953</p>
-            <SocialLinks variant="light" size={18} className="mt-4 -ml-3" />
+            <SocialLinks variant="light" size={18} className="mt-4 -ml-3" settings={s} />
           </div>
 
           {/* Golf */}
@@ -80,27 +82,25 @@ export default function Footer() {
           <div>
             <h2 className={columnHeading}>Contact</h2>
             <div className="mt-3 flex flex-col gap-0">
-              <a href="tel:+61244412259" className={footerLink}>
-                (02) 4441 2259
+              <a href={s.contact_phone_href} className={footerLink}>
+                {s.contact_phone}
               </a>
-              <a href="mailto:sussexgolf@shoalhaven.net.au" className={footerLink}>
-                sussexgolf@shoalhaven.net.au
+              <a href={`mailto:${s.contact_email}`} className={footerLink}>
+                {s.contact_email}
               </a>
               <address className="mt-2 text-sm not-italic leading-relaxed text-sand-50/75">
-                7 Golfcourse Way
+                {s.address_line1}
                 <br />
-                Sussex Inlet NSW 2540
+                {s.address_line2}
               </address>
-              <p className="mt-2 text-sm text-sand-50/75">
-                Course and clubhouse open seven days
-              </p>
+              <p className="mt-2 text-sm text-sand-50/75">{s.hours_short}</p>
             </div>
           </div>
         </div>
 
         {/* Bottom bar */}
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-sand-50/20 pt-6 text-xs text-sand-50/60 md:flex-row">
-          <p>© 2026 Sussex Inlet Golf Club.</p>
+          <p>© {new Date().getFullYear()} Sussex Inlet Golf Club.</p>
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
             <a
               href="https://rileytechstudio.com"

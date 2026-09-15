@@ -1,13 +1,15 @@
 import Link from 'next/link';
 import { clubLabels, type CalendarEvent } from '@/data/events';
 import { formatEventDate, upcomingEvents } from '@/lib/events';
+import { getSettings } from '@/lib/content';
 
 const tertiary =
   'inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-navy-900 underline decoration-gold-500 decoration-1 underline-offset-[6px] transition-colors hover:text-navy-950 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700';
 
 // The next five dated events from today. The full month grid is on /whats-on.
-export default function UpcomingEvents({ events }: { events: CalendarEvent[] }) {
+export default async function UpcomingEvents({ events }: { events: CalendarEvent[] }) {
   const upcoming = upcomingEvents(events, 5);
+  const s = await getSettings();
 
   return (
     <section id="calendar" className="bg-white py-16 sm:py-20">
@@ -30,8 +32,8 @@ export default function UpcomingEvents({ events }: { events: CalendarEvent[] }) 
           {upcoming.length === 0 ? (
             <li className="py-4 text-navy-900/75">
               Nothing scheduled in the next few weeks. Call the club on{' '}
-              <a href="tel:+61244412259" className={`${tertiary} tabular-nums`}>
-                (02) 4441 2259
+              <a href={s.contact_phone_href} className={`${tertiary} tabular-nums`}>
+                {s.contact_phone}
               </a>{' '}
               for this week&apos;s play.
             </li>

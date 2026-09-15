@@ -1,3 +1,5 @@
+import { SITE_DEFAULTS, type SiteSettings } from '@/lib/site';
+
 function FacebookIcon({ size = 18 }: { size?: number }) {
   return (
     <svg
@@ -35,26 +37,21 @@ function InstagramIcon({ size = 18 }: { size?: number }) {
 }
 
 type SocialLinksProps = {
+  /** Contact settings, for the Facebook and Instagram addresses. */
+  settings?: SiteSettings;
   /** "dark" for icons on paper, "light" for icons on navy. */
   variant?: 'light' | 'dark';
   size?: number;
   className?: string;
 };
 
-const socials = [
-  {
-    name: 'Facebook',
-    label: 'Sussex Inlet Golf Club on Facebook',
-    href: 'https://www.facebook.com/SussexInletGolfClub',
-    Icon: FacebookIcon,
-  },
-  {
-    name: 'Instagram',
-    label: 'Sussex Inlet Golf Club on Instagram',
-    href: 'https://www.instagram.com/sussexinletgolfclub',
-    Icon: InstagramIcon,
-  },
-];
+// A blank address in the CMS hides that icon rather than linking nowhere.
+function socialLinks(s: SiteSettings) {
+  return [
+    { name: 'Facebook', label: 'Sussex Inlet Golf Club on Facebook', href: s.facebook_url, Icon: FacebookIcon },
+    { name: 'Instagram', label: 'Sussex Inlet Golf Club on Instagram', href: s.instagram_url, Icon: InstagramIcon },
+  ].filter((link) => link.href.trim() !== '');
+}
 
 const base =
   'flex h-11 w-11 items-center justify-center transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2';
@@ -69,10 +66,11 @@ export default function SocialLinks({
   variant = 'dark',
   size = 18,
   className = '',
+  settings,
 }: SocialLinksProps) {
   return (
     <div className={`flex items-center gap-1 ${className}`.trim()}>
-      {socials.map((s) => (
+      {socialLinks(settings ?? SITE_DEFAULTS).map((s) => (
         <a
           key={s.name}
           href={s.href}

@@ -8,6 +8,15 @@ import {
   Calendar,
   CircleDollarSign,
   Users,
+  Home,
+  Flag,
+  Newspaper,
+  Images,
+  Handshake,
+  Trophy,
+  IdCard,
+  Settings,
+  KeyRound,
   LogOut,
   Menu,
   X
@@ -16,11 +25,40 @@ import Image from 'next/image';
 import { Toaster } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 
+// Grouped so a screen is easy to find: what visitors read, then what the club
+// runs, then the details that appear on every page.
 const navigation = [
-  { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
-  { name: 'Pricing & Rates', href: '/admin/pricing', icon: CircleDollarSign },
-  { name: 'Events Calendar', href: '/admin/events', icon: Calendar },
-  { name: 'Member Applications', href: '/admin/members', icon: Users },
+  {
+    heading: null,
+    items: [{ name: 'Dashboard', href: '/admin', icon: LayoutDashboard }],
+  },
+  {
+    heading: 'Website content',
+    items: [
+      { name: 'Homepage', href: '/admin/homepage', icon: Home },
+      { name: 'Course guide', href: '/admin/course', icon: Flag },
+      { name: 'News', href: '/admin/news', icon: Newspaper },
+      { name: 'Gallery', href: '/admin/gallery', icon: Images },
+      { name: 'Sponsors', href: '/admin/sponsors', icon: Handshake },
+    ],
+  },
+  {
+    heading: 'The club',
+    items: [
+      { name: 'Pricing & rates', href: '/admin/pricing', icon: CircleDollarSign },
+      { name: 'Membership', href: '/admin/membership', icon: IdCard },
+      { name: 'Events calendar', href: '/admin/events', icon: Calendar },
+      { name: 'Competition days', href: '/admin/competitions', icon: Trophy },
+      { name: 'Member applications', href: '/admin/members', icon: Users },
+    ],
+  },
+  {
+    heading: 'Settings',
+    items: [
+      { name: 'Site details', href: '/admin/site', icon: Settings },
+      { name: 'Your account', href: '/admin/account', icon: KeyRound },
+    ],
+  },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -72,26 +110,35 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
 
           {/* Navigation */}
-          <div className="flex-1 overflow-y-auto py-6 px-4 space-y-1">
-            {navigation.map((item) => {
-              const isActive = pathname === item.href;
-              return (
-                <Link
-                  key={item.name}
-                  href={item.href}
-                  onClick={() => setSidebarOpen(false)}
-                  className={`
-                    flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200
-                    ${isActive
-                      ? 'bg-fairway-50 text-fairway-700 shadow-sm ring-1 ring-fairway-100'
-                      : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}
-                  `}
-                >
-                  <item.icon size={20} className={isActive ? 'text-fairway-600' : 'text-gray-400'} />
-                  {item.name}
-                </Link>
-              );
-            })}
+          <div className="flex-1 overflow-y-auto py-6 px-4 space-y-6">
+            {navigation.map((section, i) => (
+              <div key={section.heading ?? i} className="space-y-1">
+                {section.heading && (
+                  <p className="px-4 pb-1 text-xs font-semibold uppercase tracking-widest text-gray-400">
+                    {section.heading}
+                  </p>
+                )}
+                {section.items.map((item) => {
+                  const isActive = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.name}
+                      href={item.href}
+                      onClick={() => setSidebarOpen(false)}
+                      className={`
+                        flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200
+                        ${isActive
+                          ? 'bg-fairway-50 text-fairway-700 shadow-sm ring-1 ring-fairway-100'
+                          : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}
+                      `}
+                    >
+                      <item.icon size={20} className={isActive ? 'text-fairway-600' : 'text-gray-400'} />
+                      {item.name}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
           </div>
 
           {/* User & Logout */}

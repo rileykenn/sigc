@@ -3,6 +3,8 @@ import Link from 'next/link';
 import PageHeader from '@/components/PageHeader';
 import EventsCalendar from '@/components/EventsCalendar';
 import { getEvents, todayIso } from '@/lib/events';
+import { getCompetitions } from '@/lib/content';
+import { getSettings } from '@/lib/content';
 
 // Events are managed in /admin (Supabase); refresh the static page every 5 minutes.
 export const revalidate = 300;
@@ -16,15 +18,12 @@ export const metadata: Metadata = {
 const tertiary =
   'inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-navy-900 underline decoration-gold-500 decoration-1 underline-offset-[6px] transition-colors hover:text-navy-950 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700';
 
-// Weekly competition days, as listed on /competitions.
-const competitionDays = [
-  { id: 'mens', title: "Men's competition", day: 'Every Sunday' },
-  { id: 'ladies', title: 'Ladies competition', day: 'Every Wednesday' },
-  { id: 'vets', title: 'Veterans competition', day: 'Every Tuesday' },
-];
-
 export default async function WhatsOnPage() {
-  const events = await getEvents();
+  const [events, competitionDays, settings] = await Promise.all([
+    getEvents(),
+    getCompetitions(),
+    getSettings(),
+  ]);
 
   return (
     <>
@@ -43,7 +42,7 @@ export default async function WhatsOnPage() {
                 <h2 className="font-display text-xl font-semibold text-navy-950">{comp.title}</h2>
                 <p className="mt-1 text-sm text-navy-900/70">{comp.day}</p>
                 <div className="mt-3">
-                  <Link href={`/competitions#${comp.id}`} className={tertiary}>
+                  <Link href={`/competitions#${comp.slug}`} className={tertiary}>
                     About this competition
                   </Link>
                 </div>
@@ -53,8 +52,8 @@ export default async function WhatsOnPage() {
 
           <div className="mt-10 flex flex-wrap items-center gap-x-4 gap-y-1">
             <p className="leading-relaxed text-navy-900/75">Please call ahead to play on competition days.</p>
-            <a href="tel:+61244412259" className={`${tertiary} tabular-nums`}>
-              (02) 4441 2259
+            <a href={settings.contact_phone_href} className={`${tertiary} tabular-nums`}>
+              {settings.contact_phone}
             </a>
           </div>
         </div>

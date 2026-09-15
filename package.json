@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "check:radius": "grep -rn \"rounded-\" src/components \"src/app/(site)\" | grep -v rounded-none | grep -v src/components/map/ ; test $? -eq 1"
+    "check:radius": "grep -rn \"rounded-\" src/components \"src/app/(site)\" | grep -v rounded-none | grep -v src/components/map/ | grep -v src/components/admin/ ; test $? -eq 1"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",

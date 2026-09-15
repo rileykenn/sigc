@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
-import { membershipTypes } from '@/data/membership';
+import { fallbackMembershipTypes } from '@/lib/content';
+import { SITE_DEFAULTS, type SiteSettings } from '@/lib/site';
+import type { MembershipTypeRow } from '@/lib/types';
 
 const steps = ['Personal', 'Membership', 'Golf info', 'Review'];
 
@@ -46,7 +48,13 @@ function Input({ label, ...props }: { label: string } & React.InputHTMLAttribute
   );
 }
 
-export default function MembershipForm() {
+type Props = { membershipTypes?: MembershipTypeRow[]; settings?: SiteSettings };
+
+export default function MembershipForm({ membershipTypes: types, settings }: Props) {
+  const site = settings ?? SITE_DEFAULTS;
+  // An empty membership_types table would leave the form with nothing to pick,
+  // so fall back to the seeded tiers.
+  const membershipTypes = types && types.length > 0 ? types : fallbackMembershipTypes;
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormData>(initial);
   const [submitted, setSubmitted] = useState(false);
@@ -90,7 +98,7 @@ export default function MembershipForm() {
 
     if (error) {
       toast.error('Something went wrong submitting your application', {
-        description: 'Please try again, or call the club on (02) 4441 2259.',
+        description: `Please try again, or call the club on ${site.contact_phone}.`,
       });
       return;
     }
@@ -99,7 +107,7 @@ export default function MembershipForm() {
     toast.success('Application submitted', { description: "We'll be in touch within 48 hours." });
   };
 
-  const selectedType = membershipTypes.find((m) => m.id === form.membershipType);
+  const selectedType = membershipTypes.find((m) => m.slug === form.membershipType);
 
   if (submitted) {
     return (
@@ -186,14 +194,14 @@ export default function MembershipForm() {
                     <input
                       type="radio"
                       name="membershipType"
-                      value={type.id}
-                      checked={form.membershipType === type.id}
-                      onChange={() => update('membershipType', type.id)}
+                      value={type.slug}
+                      checked={form.membershipType === type.slug}
+                      onChange={() => update('membershipType', type.slug)}
                       className="h-5 w-5 accent-navy-950"
                     />
                     <span className="py-3">
                       <span className="block font-medium text-navy-950">{type.label}</span>
-                      <span className="block text-sm text-navy-900/70">{type.desc}</span>
+                      <span className="block text-sm text-navy-900/70">{type.description}</span>
                     </span>
                     <span className="ml-auto font-display text-xl font-semibold tabular-nums text-navy-950">{type.price}</span>
                   </label>

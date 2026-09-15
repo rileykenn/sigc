@@ -1,31 +1,26 @@
-import { createClient } from '@supabase/supabase-js';
+import { publicClient, readOrFallback } from '@/lib/supabase/public';
 import { calendarEvents, type CalendarEvent } from '@/data/events';
 import type { EventRow } from '@/lib/types';
-
-function publicClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key, { auth: { persistSession: false } });
-}
 
 // Events from Supabase (managed at /admin/events), falling back to the
 // seeded programme in src/data/events.ts when the table is empty or unreachable.
 export async function getEvents(): Promise<CalendarEvent[]> {
   const supabase = publicClient();
   if (!supabase) return calendarEvents;
-  try {
-    const { data, error } = await supabase.from('events').select('*').order('date');
-    if (error || !data || data.length === 0) return calendarEvents;
-    return (data as EventRow[]).map((row) => ({
-      date: row.date,
-      title: row.title,
-      club: row.club,
-      description: row.description ?? undefined,
-    }));
-  } catch {
-    return calendarEvents;
-  }
+  const read = supabase
+    .from('events')
+    .select('*')
+    .order('date')
+    .then(({ data, error }) => {
+      if (error || !data || data.length === 0) return calendarEvents;
+      return (data as EventRow[]).map((row) => ({
+        date: row.date,
+        title: row.title,
+        club: row.club,
+        description: row.description ?? undefined,
+      }));
+    });
+  return readOrFallback(read, calendarEvents);
 }
 
 // The club's local calendar date (Australia/Sydney) as YYYY-MM-DD, for string

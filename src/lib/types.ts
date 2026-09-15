@@ -48,3 +48,89 @@ export type MembershipApplicationRow = {
   status: ApplicationStatus;
   created_at: string;
 };
+
+export type HoleRow = {
+  id: string;
+  number: number;
+  par: number;
+  stroke_index: number;
+  metres_men: number;
+  metres_women: number;
+  description: string;
+  tip: string;
+  photo_url: string | null;
+};
+
+export type CourseRuleRow = {
+  id: string;
+  body: string;
+  sort_order: number;
+};
+
+export type CompetitionRow = {
+  id: string;
+  slug: string;
+  title: string;
+  day: string;
+  kind: string;
+  description: string;
+  sort_order: number;
+};
+
+export const NEWS_CATEGORIES = ['members', 'ladies', 'vets'] as const;
+export type NewsCategory = (typeof NEWS_CATEGORIES)[number];
+
+export const NEWS_CATEGORY_LABELS: Record<NewsCategory, string> = {
+  members: 'Members',
+  ladies: 'Ladies',
+  vets: 'Veterans',
+};
+
+export type NewsRow = {
+  id: string;
+  title: string;
+  slug: string;
+  category: NewsCategory;
+  body: string;
+  image_url: string | null;
+  published: boolean;
+  published_at: string; // YYYY-MM-DD
+};
+
+export type SponsorRow = {
+  id: string;
+  name: string;
+  blurb: string;
+  website_url: string | null;
+  logo_url: string | null;
+  sort_order: number;
+};
+
+export type MembershipTypeRow = {
+  id: string;
+  slug: string;
+  label: string;
+  price: string;
+  description: string;
+  sort_order: number;
+};
+
+export type HomeSlideRow = {
+  id: string;
+  image_url: string;
+  alt: string;
+  sort_order: number;
+};
+
+export const GALLERY_SECTIONS = ['course', 'club'] as const;
+export type GallerySection = (typeof GALLERY_SECTIONS)[number];
+
+export type GalleryImageRow = {
+  id: string;
+  section: GallerySection;
+  image_url: string;
+  alt: string;
+  caption: string | null;
+  aspect: string;
+  sort_order: number;
+};

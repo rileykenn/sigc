@@ -1,5 +1,7 @@
 import Image from 'next/image';
 import { ArrowRight, BedDouble, Briefcase, PartyPopper, Trophy } from 'lucide-react';
+import BookRound from '@/components/BookRound';
+import { getSettings } from '@/lib/content';
 
 const eventTypes = [
   {
@@ -26,7 +28,8 @@ const eventTypes = [
 ];
 
 // Page body for /group-bookings: offset two-photo collage beside an icon-led ruled list.
-export default function SocialEvents() {
+export default async function SocialEvents() {
+  const s = await getSettings();
   return (
     <section id="venue-hire" className="bg-sand-50 py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-6">
@@ -79,14 +82,14 @@ export default function SocialEvents() {
             </ul>
 
             <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-4">
-              <a
-                href="tel:+61244412259"
+              <BookRound
+                settings={s}
                 className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap bg-navy-950 px-6 text-sm font-semibold text-sand-50 transition-colors duration-200 hover:bg-navy-800 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700"
               >
                 Book a round
-              </a>
+              </BookRound>
               <a
-                href="mailto:sussexgolf@shoalhaven.net.au"
+                href={`mailto:${s.contact_email}`}
                 className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-navy-900 underline decoration-gold-500 decoration-1 underline-offset-[6px] transition-colors hover:text-navy-950 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700"
               >
                 Email the club

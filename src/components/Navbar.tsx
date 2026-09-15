@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronDown, Menu, X } from 'lucide-react';
 import SocialLinks from '@/components/SocialLinks';
+import BookRound from '@/components/BookRound';
+import { SITE_DEFAULTS, type SiteSettings } from '@/lib/site';
 
 /*
  * Club letterhead masthead. Mounted once in src/app/(site)/layout.tsx.
@@ -27,9 +29,6 @@ interface NavGroup {
 }
 
 type NavItem = NavLink | NavGroup;
-
-const PHONE_HREF = 'tel:+61244412259';
-const PHONE_LABEL = '(02) 4441 2259';
 
 const golfGroup: NavGroup = {
   id: 'golf',
@@ -283,7 +282,8 @@ function DesktopDropdown({
 }
 
 /* Main navbar */
-export default function Navbar() {
+export default function Navbar({ settings }: { settings?: SiteSettings }) {
+  const s = settings ?? SITE_DEFAULTS;
   const pathname = usePathname();
   const [openMenu, setOpenMenu] = useState<OpenMenu | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -452,12 +452,12 @@ export default function Navbar() {
             );
           })}
           <li className="relative flex">
-            <a
-              href={PHONE_HREF}
+            <BookRound
+              settings={s}
               className="inline-flex h-full cursor-pointer items-center gap-2 px-4 text-[15px] font-semibold text-gold-600 transition-colors duration-200 hover:text-navy-950 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy-700"
             >
               Book a round
-            </a>
+            </BookRound>
           </li>
         </ul>
       </nav>
@@ -533,33 +533,33 @@ export default function Navbar() {
         <nav aria-label="Main" className="mt-2">
           {navItems.map((item) => (isGroup(item) ? sheetGroup(item) : sheetRow(item)))}
 
-          <a
-            href={PHONE_HREF}
-            className="mt-6 flex h-12 w-full items-center justify-center bg-navy-950 text-sm font-semibold text-sand-50 transition-colors hover:bg-navy-800 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700"
+          <BookRound
+            settings={s}
+            className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center bg-navy-950 text-sm font-semibold text-sand-50 transition-colors hover:bg-navy-800 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700"
           >
             Book a round
-          </a>
+          </BookRound>
         </nav>
 
         <div className="mt-8 border-t border-navy-950/15 pt-6 text-sm leading-relaxed text-navy-900/75">
           <p>
-            7 Golfcourse Way
+            {s.address_line1}
             <br />
-            Sussex Inlet NSW 2540
+            {s.address_line2}
           </p>
           <p>
             <a
-              href={PHONE_HREF}
+              href={s.contact_phone_href}
               className="inline-flex min-h-11 items-center tabular-nums text-navy-950 underline decoration-gold-500 underline-offset-[6px]"
             >
-              {PHONE_LABEL}
+              {s.contact_phone}
             </a>
           </p>
-          <p>Course and clubhouse open seven days</p>
+          <p>{s.hours_short}</p>
         </div>
 
         <div className="mt-6">
-          <SocialLinks variant="dark" />
+          <SocialLinks variant="dark" settings={s} />
         </div>
       </div>
     </header>

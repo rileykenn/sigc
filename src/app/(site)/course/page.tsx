@@ -3,7 +3,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import PageHeader from '@/components/PageHeader';
 import HoleAccordion from '@/components/course/HoleAccordion';
-import { holes, courseInfo, courseRules } from '@/data/courseData';
+import { getCourseRules, getHoles } from '@/lib/content';
+import { getSettings } from '@/lib/content';
 
 export const metadata: Metadata = {
   title: 'The course | Sussex Inlet Golf Club',
@@ -14,16 +15,20 @@ export const metadata: Metadata = {
 const primaryOnLight =
   'inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap px-6 text-sm font-semibold transition-colors duration-200 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 bg-navy-950 text-sand-50 hover:bg-navy-800 focus-visible:outline-navy-700';
 
-export default function CoursePage() {
-  // courseInfo.yearEstablished is never rendered publicly; confirm with Tracy.
+export const revalidate = 300;
+
+export default async function CoursePage() {
+  const [holes, courseRules, s] = await Promise.all([getHoles(), getCourseRules(), getSettings()]);
+  // Scorecard totals are added up from the holes, so they can never disagree
+  // with the row above them.
   const totalPar = holes.reduce((sum, h) => sum + h.par, 0);
-  const totalMetresMen = holes.reduce((sum, h) => sum + h.metresMen, 0);
+  const totalMetresMen = holes.reduce((sum, h) => sum + h.metres_men, 0);
   const stats = [
-    { label: 'Holes', value: String(courseInfo.holes) },
-    { label: 'Par (18 holes)', value: String(courseInfo.totalPar) },
-    { label: 'Rating', value: String(courseInfo.rating) },
-    { label: 'Slope', value: String(courseInfo.slopeRating) },
-    { label: 'Metres, 18 holes (men)', value: courseInfo.totalMetresMen.toLocaleString() },
+    { label: 'Holes', value: s.course_holes },
+    { label: 'Par (18 holes)', value: s.course_par },
+    { label: 'Rating', value: s.course_rating },
+    { label: 'Slope', value: s.course_slope },
+    { label: 'Metres, 18 holes (men)', value: s.course_metres_men },
   ];
 
   return (
@@ -41,8 +46,8 @@ export default function CoursePage() {
           </Link>
           <div className="relative mt-8 aspect-[16/10] overflow-hidden border border-navy-950/10">
             <Image
-              src="/images/drone/DJI_0120.webp"
-              alt="Aerial view of Sussex Inlet Golf Club fairways winding through bushland"
+              src={s.course_image}
+              alt={s.course_image_alt}
               fill
               sizes="(max-width: 1152px) 100vw, 1104px"
               className="object-cover"
@@ -56,12 +61,12 @@ export default function CoursePage() {
       <section className="border-y border-navy-950/15 bg-white py-10">
         <div className="mx-auto max-w-6xl px-6">
           <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
-            {stats.map((s) => (
-              <div key={s.label} className="border-l border-navy-950/15 pl-4">
+            {stats.map((stat) => (
+              <div key={stat.label} className="border-l border-navy-950/15 pl-4">
                 <div className="font-display text-3xl font-semibold tabular-nums text-navy-950 sm:text-4xl">
-                  {s.value}
+                  {stat.value}
                 </div>
-                <div className="mt-1 text-sm text-navy-900/70">{s.label}</div>
+                <div className="mt-1 text-sm text-navy-900/70">{stat.label}</div>
               </div>
             ))}
           </div>
@@ -112,7 +117,7 @@ export default function CoursePage() {
                   </th>
                   {holes.map((h) => (
                     <td key={h.number} className="px-3 py-3 text-center text-navy-900/70">
-                      {h.strokeIndex}
+                      {h.stroke_index}
                     </td>
                   ))}
                   <td className="bg-sand-100 px-4 py-3" />
@@ -123,7 +128,7 @@ export default function CoursePage() {
                   </th>
                   {holes.map((h) => (
                     <td key={h.number} className="px-3 py-3 text-center text-navy-900/70">
-                      {h.metresMen}
+                      {h.metres_men}
                     </td>
                   ))}
                   <td className="bg-sand-100 px-4 py-3 text-center font-semibold text-navy-950">
@@ -160,11 +165,11 @@ export default function CoursePage() {
           <ul className="mt-8 border-t border-navy-950/15">
             {courseRules.map((rule, i) => (
               <li
-                key={i}
+                key={rule.id}
                 className="flex items-start gap-4 border-b border-navy-950/10 py-3.5 leading-relaxed text-navy-900/75"
               >
                 <span className="w-6 shrink-0 pt-1 text-right text-sm tabular-nums text-navy-900/50">{i + 1}</span>
-                {rule}
+                {rule.body}
               </li>
             ))}
           </ul>

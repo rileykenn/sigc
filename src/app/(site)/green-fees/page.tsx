@@ -3,8 +3,10 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
 import Pricing from '@/components/Pricing';
+import BookRound from '@/components/BookRound';
 import { getRates } from '@/lib/rates';
-import { membershipTypes } from '@/data/membership';
+import { getMembershipTypes } from '@/lib/content';
+import { getSettings } from '@/lib/content';
 
 // Rates and events are managed in /admin (Supabase); refresh the static page every 5 minutes.
 export const revalidate = 300;
@@ -27,12 +29,16 @@ function yearly(price: string): string {
 }
 
 export default async function GreenFeesPage() {
-  const { greenFees, cartHire } = await getRates();
+  const [{ greenFees, cartHire }, membershipTypes, settings] = await Promise.all([
+    getRates(),
+    getMembershipTypes(),
+    getSettings(),
+  ]);
 
   const nine = greenFees.find((r) => /^9\b/.test(r.type.trim()));
   const eighteen = greenFees.find((r) => /^18\b/.test(r.type.trim()));
-  const social = membershipTypes.find((m) => m.id === 'social');
-  const full = membershipTypes.find((m) => m.id === 'full');
+  const social = membershipTypes.find((m) => m.slug === 'social');
+  const full = membershipTypes.find((m) => m.slug === 'full');
   const showMembershipNote = Boolean(nine?.members && eighteen?.members && social && full);
 
   return (
@@ -48,9 +54,9 @@ export default async function GreenFeesPage() {
             <Pricing greenFees={greenFees} cartHire={cartHire} />
 
             <div className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-4 border-t border-navy-950/15 pt-8">
-              <a href="tel:+61244412259" className={primaryOnLight}>
+              <BookRound settings={settings} className={primaryOnLight}>
                 Book a round
-              </a>
+              </BookRound>
               <Link href="/membership" className={tertiaryOnLight}>
                 Membership
                 <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -65,14 +71,8 @@ export default async function GreenFeesPage() {
                 Carts, buggies and club sets are for hire from the pro shop, so there is no need to
                 bring your own.
               </li>
-              <li>
-                Sunday is competition day, with member groups midweek. Call ahead to check course
-                availability.
-              </li>
-              <li>
-                Sussex Inlet Golf Club holds a liquor licence. All alcohol consumed on the course
-                must be purchased from the pro shop, and no alcohol may be taken off the premises.
-              </li>
+              <li>{settings.hours_full}</li>
+              <li>{settings.licence_note}</li>
               {showMembershipNote && nine && eighteen && social && full && (
                 <li>
                   Members pay {nine.members} for nine holes and {eighteen.members} for eighteen.

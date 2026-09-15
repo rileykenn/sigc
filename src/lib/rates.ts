@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { publicClient, readOrFallback } from '@/lib/supabase/public';
 import type { GreenFeeRow, CartHireRow } from '@/lib/types';
 
 // Fallback rates, used when Supabase is unreachable or the tables are empty.
@@ -13,28 +13,18 @@ export const fallbackCartHire: CartHireRow[] = [
   { id: 'fallback-cart-18', type: '18 holes', members: '$24', visitors: '$45', sort_order: 2 },
 ];
 
-function publicClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key, { auth: { persistSession: false } });
-}
-
 export async function getRates(): Promise<{ greenFees: GreenFeeRow[]; cartHire: CartHireRow[] }> {
+  const fallback = { greenFees: fallbackGreenFees, cartHire: fallbackCartHire };
   const supabase = publicClient();
-  if (!supabase) return { greenFees: fallbackGreenFees, cartHire: fallbackCartHire };
-  try {
-    const [fees, carts] = await Promise.all([
-      supabase.from('green_fees').select('*').order('sort_order'),
-      supabase.from('cart_hire').select('*').order('sort_order'),
-    ]);
-    return {
-      greenFees: !fees.error && fees.data && fees.data.length > 0 ? (fees.data as GreenFeeRow[]) : fallbackGreenFees,
-      cartHire: !carts.error && carts.data && carts.data.length > 0 ? (carts.data as CartHireRow[]) : fallbackCartHire,
-    };
-  } catch {
-    return { greenFees: fallbackGreenFees, cartHire: fallbackCartHire };
-  }
+  if (!supabase) return fallback;
+  const read = Promise.all([
+    supabase.from('green_fees').select('*').order('sort_order'),
+    supabase.from('cart_hire').select('*').order('sort_order'),
+  ]).then(([fees, carts]) => ({
+    greenFees: !fees.error && fees.data && fees.data.length > 0 ? (fees.data as GreenFeeRow[]) : fallbackGreenFees,
+    cartHire: !carts.error && carts.data && carts.data.length > 0 ? (carts.data as CartHireRow[]) : fallbackCartHire,
+  }));
+  return readOrFallback(read, fallback);
 }
 
 // "9 Holes" (as typed in the admin) renders as "9 holes".

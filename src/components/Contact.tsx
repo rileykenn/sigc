@@ -1,14 +1,8 @@
 import { Phone, Mail, MapPin, Clock, Wine } from 'lucide-react';
 import CopyEmailButton from '@/components/CopyEmailButton';
 import SocialLinks from '@/components/SocialLinks';
-
-const PHONE_DISPLAY = '(02) 4441 2259';
-const PHONE_HREF = 'tel:+61244412259';
-const EMAIL = 'sussexgolf@shoalhaven.net.au';
-const ADDRESS = '7 Golfcourse Way, Sussex Inlet NSW 2540';
-const MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=Sussex+Inlet+Golf+Club';
-const MAP_EMBED_SRC =
-  'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3248.3!2d150.5776!3d-35.1761!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x6b1383e09dddb44b%3A0xd4ab937f08ed52d0!2sSussex%20Inlet%20Golf%20Club!5e0!3m2!1sen!2sau!4v1700000000000';
+import BookRound from '@/components/BookRound';
+import { getSettings } from '@/lib/content';
 
 const primaryOnLight =
   'inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap px-6 text-sm font-semibold transition-colors duration-200 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 bg-navy-950 text-sand-50 hover:bg-navy-800 focus-visible:outline-navy-700';
@@ -24,7 +18,9 @@ const label = 'flex items-center gap-2 text-sm font-medium text-navy-700';
 const icon = 'shrink-0 text-navy-700';
 
 // Server-rendered body of the /contact page: facts grid, map band, licence note.
-export default function Contact() {
+export default async function Contact() {
+  const s = await getSettings();
+  const address = `${s.address_line1}, ${s.address_line2}`;
   return (
     <section className="bg-white py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-6">
@@ -35,8 +31,8 @@ export default function Contact() {
               Phone
             </dt>
             <dd className="mt-1">
-              <a href={PHONE_HREF} className={phoneLink}>
-                {PHONE_DISPLAY}
+              <a href={s.contact_phone_href} className={phoneLink}>
+                {s.contact_phone}
               </a>
             </dd>
           </div>
@@ -47,10 +43,10 @@ export default function Contact() {
               Email
             </dt>
             <dd className="mt-1 flex flex-col items-start">
-              <a href={`mailto:${EMAIL}`} className={emailLink}>
-                {EMAIL}
+              <a href={`mailto:${s.contact_email}`} className={emailLink}>
+                {s.contact_email}
               </a>
-              <CopyEmailButton email={EMAIL} />
+              <CopyEmailButton email={s.contact_email} />
             </dd>
           </div>
 
@@ -60,9 +56,9 @@ export default function Contact() {
               Address
             </dt>
             <dd className="mt-1">
-              <p className="leading-relaxed text-navy-950">{ADDRESS}</p>
+              <p className="leading-relaxed text-navy-950">{address}</p>
               <a
-                href={MAPS_URL}
+                href={s.maps_url}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`${tertiaryOnLight} mt-1`}
@@ -79,22 +75,21 @@ export default function Contact() {
               Hours
             </dt>
             <dd className="mt-1 leading-relaxed text-navy-900/75">
-              Course and clubhouse open seven days. Sunday is competition day, with member groups
-              midweek. Call ahead to check course availability.
+              {s.hours_full}
             </dd>
           </div>
         </dl>
 
         <div className="mt-12">
-          <a href={PHONE_HREF} className={primaryOnLight}>
+          <BookRound settings={s} className={primaryOnLight}>
             Book a round
-          </a>
+          </BookRound>
         </div>
       </div>
 
       <div className="mt-16 border-y border-navy-950/15">
         <iframe
-          src={MAP_EMBED_SRC}
+          src={s.map_embed_src}
           className="block h-[420px] w-full"
           allowFullScreen
           loading="lazy"
@@ -109,12 +104,11 @@ export default function Contact() {
           <div>
             <p className="text-sm font-medium text-navy-700">Licensed premises</p>
             <p className="mt-1 max-w-[62ch] text-sm leading-relaxed text-navy-900/70">
-              Sussex Inlet Golf Club holds a liquor licence. All alcohol consumed on the course must
-              be purchased from the pro shop, and no alcohol may be taken off the premises.
+              {s.licence_note}
             </p>
           </div>
         </div>
-        <SocialLinks variant="dark" className="-ml-3 md:ml-0" />
+        <SocialLinks variant="dark" className="-ml-3 md:ml-0" settings={s} />
       </div>
     </section>
   );

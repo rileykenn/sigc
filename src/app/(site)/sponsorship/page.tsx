@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import { Heart, Mail, Megaphone, Phone, Users } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
+import { getSponsors } from '@/lib/content';
+import { getSettings } from '@/lib/content';
 
 export const metadata: Metadata = {
   title: 'Sponsorship | Sussex Inlet Golf Club',
@@ -15,12 +17,15 @@ const reasons = [
   { icon: Megaphone, text: 'Signage and recognition around the course' },
 ];
 
-export default function SponsorshipPage() {
+export const revalidate = 300;
+
+export default async function SponsorshipPage() {
+  const [sponsors, s] = await Promise.all([getSponsors(), getSettings()]);
   return (
     <>
       <PageHeader
         title="Sponsor the club"
-        intro="Support a community golf club and put your business in front of members and visitors every week of the year."
+        intro={s.sponsorship_intro}
       />
 
       {/* Where your support goes */}
@@ -32,9 +37,7 @@ export default function SponsorshipPage() {
                 Where your support goes
               </h2>
               <p className="mt-5 max-w-[62ch] leading-relaxed text-navy-900/75">
-                Sussex Inlet Golf Club is a not-for-profit community club, run by a volunteer board for members and
-                visitors across the Shoalhaven. Sponsorship goes straight into maintaining and improving the bushland
-                course.
+                {s.sponsorship_body}
               </p>
               <ul className="mt-8 border-t border-navy-950/15">
                 {reasons.map((item) => {
@@ -50,7 +53,7 @@ export default function SponsorshipPage() {
             </div>
             <div className="relative aspect-[16/10] overflow-hidden border border-navy-950/10">
               <Image
-                src="/images/sponsership.webp"
+                src={s.sponsorship_image}
                 alt="Sponsor boards beside a fairway at Sussex Inlet Golf Club"
                 fill
                 sizes="(min-width: 1024px) 50vw, 100vw"
@@ -69,11 +72,55 @@ export default function SponsorshipPage() {
             Thanks to our sponsors
           </h2>
           <p className="mt-5 max-w-[62ch] leading-relaxed text-navy-900/75">
-            Generous local businesses help keep the club running. Their boards line the course.
+            {s.sponsors_body}
           </p>
+          {sponsors.length > 0 && (
+            <ul className="mt-10 grid gap-px border border-navy-950/15 bg-navy-950/15 sm:grid-cols-2 lg:grid-cols-3">
+              {sponsors.map((sponsor) => {
+                const body = (
+                  <>
+                    {sponsor.logo_url ? (
+                      <div className="relative h-16 w-full">
+                        <Image
+                          src={sponsor.logo_url}
+                          alt={sponsor.name}
+                          fill
+                          sizes="(min-width: 1024px) 320px, (min-width: 640px) 45vw, 90vw"
+                          className="object-contain object-left"
+                        />
+                      </div>
+                    ) : (
+                      <p className="font-display text-2xl font-semibold text-navy-950">{sponsor.name}</p>
+                    )}
+                    {sponsor.blurb && (
+                      <p className="mt-3 text-sm leading-relaxed text-navy-900/75">{sponsor.blurb}</p>
+                    )}
+                  </>
+                );
+                return (
+                  <li key={sponsor.id} className="bg-sand-50">
+                    {sponsor.website_url ? (
+                      <a
+                        href={sponsor.website_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex h-full flex-col justify-center p-6 transition-colors hover:bg-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy-700"
+                      >
+                        {body}
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </a>
+                    ) : (
+                      <div className="flex h-full flex-col justify-center p-6">{body}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
           <div className="relative mt-10 aspect-[16/10] overflow-hidden border border-navy-950/10">
             <Image
-              src="/images/sponsershipsigns2.webp"
+              src={s.sponsors_image}
               alt="Sponsor signs lining the course at Sussex Inlet Golf Club"
               fill
               sizes="(min-width: 1152px) 1104px, 100vw"
@@ -95,18 +142,18 @@ export default function SponsorshipPage() {
             </p>
             <div className="mt-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-8">
               <a
-                href="mailto:sussexgolf@shoalhaven.net.au"
+                href={`mailto:${s.contact_email}`}
                 className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap bg-navy-950 px-6 text-sm font-semibold text-sand-50 transition-colors duration-200 hover:bg-navy-800 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700"
               >
                 <Mail size={16} strokeWidth={1.5} aria-hidden="true" />
                 Email the club
               </a>
               <a
-                href="tel:+61244412259"
+                href={s.contact_phone_href}
                 className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-navy-900 underline decoration-gold-500 decoration-1 underline-offset-[6px] transition-colors hover:text-navy-950 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700"
               >
                 <Phone size={16} strokeWidth={1.5} aria-hidden="true" />
-                (02) 4441 2259
+                {s.contact_phone}
               </a>
             </div>
           </div>

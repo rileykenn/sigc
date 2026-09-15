@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { getSettings } from '@/lib/content';
 import { Wine } from 'lucide-react';
 
 const tertiary =
@@ -8,7 +9,8 @@ const tertiary =
 const tertiaryLarge = tertiary.replace('text-sm', 'text-lg');
 
 // Short address block. Full details and the map are on /contact.
-export default function FindUs() {
+export default async function FindUs() {
+  const s = await getSettings();
   return (
     <section id="contact" className="bg-sand-100 py-16 sm:py-20">
       <div className="mx-auto max-w-2xl px-6 text-center">
@@ -16,28 +18,24 @@ export default function FindUs() {
           Find us
         </h2>
         <address className="mt-8 font-display text-2xl not-italic leading-snug text-navy-950">
-          7 Golfcourse Way
+          {s.address_line1}
           <br />
-          Sussex Inlet NSW 2540
+          {s.address_line2}
         </address>
         <div className="mt-6 flex flex-col items-center gap-2 text-lg">
-          <a href="tel:+61244412259" className={`${tertiaryLarge} tabular-nums`}>
-            (02) 4441 2259
+          <a href={s.contact_phone_href} className={`${tertiaryLarge} tabular-nums`}>
+            {s.contact_phone}
           </a>
-          <a href="mailto:sussexgolf@shoalhaven.net.au" className={tertiaryLarge}>
-            sussexgolf@shoalhaven.net.au
+          <a href={`mailto:${s.contact_email}`} className={tertiaryLarge}>
+            {s.contact_email}
           </a>
         </div>
         <p className="mx-auto mt-6 max-w-[52ch] leading-relaxed text-navy-900/75">
-          Course and clubhouse open seven days. Sunday is competition day, with member groups
-          midweek, so call ahead to check course availability.
+          {s.hours_full}
         </p>
         <p className="mx-auto mt-6 flex max-w-[52ch] items-start justify-center gap-2 text-sm leading-relaxed text-navy-900/70">
           <Wine size={16} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0" />
-          <span>
-            Licensed premises. All alcohol consumed on the course must be purchased from the pro
-            shop, and no alcohol may be taken off the premises.
-          </span>
+          <span>{s.licence_note}</span>
         </p>
         <div className="mt-8">
           <Link href="/contact" className={tertiary}>

@@ -4,29 +4,20 @@ import { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
-
-const slides = [
-  {
-    src: '/images/drone/DJI_0120.webp',
-    alt: 'A fairway at Sussex Inlet Golf Club from above, bordered by bushland and a pond',
-  },
-  {
-    src: '/images/golfplaying.webp',
-    alt: 'A player at the top of her backswing on the tee',
-  },
-  {
-    src: '/images/wildlife.webp',
-    alt: 'Kangaroos grazing beside the fairway in morning light',
-  },
-  {
-    src: '/images/drone/DJI_0112.webp',
-    alt: 'The clubhouse, carts and practice green from above at golden hour',
-  },
-];
+import BookRound from '@/components/BookRound';
+import { SITE_DEFAULTS, type SiteSettings } from '@/lib/site';
+import { fallbackHomeSlides } from '@/lib/content';
+import type { HomeSlideRow } from '@/lib/types';
 
 const SLIDE_MS = 6500;
 
-export default function Hero() {
+type Props = { slides?: HomeSlideRow[]; settings?: SiteSettings };
+
+export default function Hero({ slides: slideRows, settings }: Props) {
+  const s = settings ?? SITE_DEFAULTS;
+  // An empty home_slides table would leave the hero with no photo at all, so
+  // fall back to the seeded set rather than rendering an empty frame.
+  const slides = slideRows && slideRows.length > 0 ? slideRows : fallbackHomeSlides;
   const reducedMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -66,14 +57,14 @@ export default function Hero() {
           if (i > 0 && (!restMounted || reducedMotion)) return null;
           return (
             <div
-              key={slide.src}
+              key={slide.id}
               aria-hidden={!active}
               className={`absolute inset-0 transition-opacity duration-[1200ms] ease-out motion-reduce:transition-none ${
                 active ? 'opacity-100' : 'opacity-0'
               }`}
             >
               <Image
-                src={slide.src}
+                src={slide.image_url}
                 alt={slide.alt}
                 fill
                 sizes="100vw"
@@ -113,20 +104,19 @@ export default function Hero() {
         className="relative z-10 mx-auto w-full max-w-3xl px-6 py-16 text-center sm:py-20 lg:py-24"
       >
         <h1 className="font-display text-4xl font-semibold leading-[1.1] tracking-tight text-sand-50 [text-wrap:balance] pb-1 sm:text-6xl lg:text-6xl xl:text-7xl">
-          Where nature meets the <em className="italic text-gold-300">fairway</em>
+          {s.hero_heading} <em className="italic text-gold-300">{s.hero_heading_accent}</em>
         </h1>
         <div aria-hidden="true" className="mx-auto mt-6 h-px w-12 bg-gold-400" />
         <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-sand-50/90">
-          Nine holes through native bushland at Sussex Inlet, on the NSW South Coast. Visitors
-          always welcome.
+          {s.hero_intro}
         </p>
         <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <a
-            href="tel:+61244412259"
+          <BookRound
+            settings={s}
             className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap bg-gold-400 px-7 text-sm font-semibold text-navy-950 transition-colors duration-200 hover:bg-gold-300 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-300 sm:w-auto"
           >
             Book a round
-          </a>
+          </BookRound>
           <Link
             href="/map"
             className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap border border-sand-50/70 px-7 text-sm font-semibold text-sand-50 transition-colors duration-200 hover:border-sand-50 hover:bg-sand-50 hover:text-navy-950 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-300 sm:w-auto"

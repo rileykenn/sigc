@@ -5,17 +5,24 @@ import UpcomingEvents from '@/components/UpcomingEvents';
 import FindUs from '@/components/FindUs';
 import { getRates } from '@/lib/rates';
 import { getEvents } from '@/lib/events';
+import { getHomeSlides } from '@/lib/content';
+import { getSettings } from '@/lib/content';
 
-// Rates and events are managed in /admin (Supabase); refresh the static page every 5 minutes.
+// Everything on this page is managed in /admin (Supabase); refresh the static page every 5 minutes.
 export const revalidate = 300;
 
 // Home: hero plus four short sections. The (site) layout supplies the header and footer.
 export default async function Home() {
-  const [{ greenFees }, events] = await Promise.all([getRates(), getEvents()]);
+  const [{ greenFees }, events, slides, settings] = await Promise.all([
+    getRates(),
+    getEvents(),
+    getHomeSlides(),
+    getSettings(),
+  ]);
 
   return (
     <>
-      <Hero />
+      <Hero slides={slides} settings={settings} />
       <Welcome />
       <GreenFeesTable greenFees={greenFees} />
       <UpcomingEvents events={events} />
