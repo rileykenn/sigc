@@ -220,71 +220,71 @@ function Kangaroo({
     <group ref={root} scale={0.16}>
       <group ref={body} position={[0, 0.42, 0]}>
         {/* torso */}
-        <mesh position={[0, 0, -0.05]}>
+        <mesh castShadow receiveShadow position={[0, 0, -0.05]}>
           <boxGeometry args={[0.34, 0.5, 0.42]} />
           <meshStandardMaterial color={FUR} flatShading roughness={1} />
         </mesh>
         {/* belly */}
-        <mesh position={[0, -0.06, 0.13]}>
+        <mesh castShadow receiveShadow position={[0, -0.06, 0.13]}>
           <boxGeometry args={[0.26, 0.34, 0.2]} />
           <meshStandardMaterial color={BELLY} flatShading roughness={1} />
         </mesh>
         {/* head */}
         <group ref={head} position={[0, 0.36, 0.1]}>
-          <mesh>
+          <mesh castShadow receiveShadow>
             <boxGeometry args={[0.22, 0.22, 0.24]} />
             <meshStandardMaterial color={FUR} flatShading roughness={1} />
           </mesh>
           {/* snout */}
-          <mesh position={[0, -0.045, 0.16]}>
+          <mesh castShadow receiveShadow position={[0, -0.045, 0.16]}>
             <boxGeometry args={[0.13, 0.11, 0.14]} />
             <meshStandardMaterial color={DARK} flatShading roughness={1} />
           </mesh>
           {/* ears */}
-          <mesh ref={earL} position={[-0.09, 0.17, -0.02]} rotation={[0, 0, 0.35]}>
+          <mesh castShadow receiveShadow ref={earL} position={[-0.09, 0.17, -0.02]} rotation={[0, 0, 0.35]}>
             <coneGeometry args={[0.05, 0.18, 4]} />
             <meshStandardMaterial color={FUR} flatShading roughness={1} />
           </mesh>
-          <mesh ref={earR} position={[0.09, 0.17, -0.02]} rotation={[0, 0, -0.35]}>
+          <mesh castShadow receiveShadow ref={earR} position={[0.09, 0.17, -0.02]} rotation={[0, 0, -0.35]}>
             <coneGeometry args={[0.05, 0.18, 4]} />
             <meshStandardMaterial color={FUR} flatShading roughness={1} />
           </mesh>
         </group>
         {/* arms */}
         <group ref={armR} position={[0.13, 0.08, 0.16]} rotation={[-0.5, 0, 0]}>
-          <mesh position={[0, -0.08, 0]}>
+          <mesh castShadow receiveShadow position={[0, -0.08, 0]}>
             <boxGeometry args={[0.06, 0.16, 0.06]} />
             <meshStandardMaterial color={DARK} flatShading roughness={1} />
           </mesh>
         </group>
         <group position={[-0.13, 0.08, 0.16]} rotation={[-0.5, 0, 0]}>
-          <mesh position={[0, -0.08, 0]}>
+          <mesh castShadow receiveShadow position={[0, -0.08, 0]}>
             <boxGeometry args={[0.06, 0.16, 0.06]} />
             <meshStandardMaterial color={DARK} flatShading roughness={1} />
           </mesh>
         </group>
       </group>
       {/* haunches */}
-      <mesh position={[-0.17, 0.22, -0.08]}>
+      <mesh castShadow receiveShadow position={[-0.17, 0.22, -0.08]}>
         <boxGeometry args={[0.12, 0.3, 0.3]} />
         <meshStandardMaterial color={FUR} flatShading roughness={1} />
       </mesh>
-      <mesh position={[0.17, 0.22, -0.08]}>
+      <mesh castShadow receiveShadow position={[0.17, 0.22, -0.08]}>
         <boxGeometry args={[0.12, 0.3, 0.3]} />
         <meshStandardMaterial color={FUR} flatShading roughness={1} />
       </mesh>
       {/* feet */}
-      <mesh position={[-0.16, 0.04, 0.08]}>
+      <mesh castShadow receiveShadow position={[-0.16, 0.04, 0.08]}>
         <boxGeometry args={[0.1, 0.08, 0.34]} />
         <meshStandardMaterial color={DARK} flatShading roughness={1} />
       </mesh>
-      <mesh position={[0.16, 0.04, 0.08]}>
+      <mesh castShadow receiveShadow position={[0.16, 0.04, 0.08]}>
         <boxGeometry args={[0.1, 0.08, 0.34]} />
         <meshStandardMaterial color={DARK} flatShading roughness={1} />
       </mesh>
       {/* tail */}
       <group ref={tail} position={[0, 0.28, -0.28]} rotation={[-0.35, 0, 0]}>
-        <mesh position={[0, -0.05, -0.16]} rotation={[1.25, 0, 0]}>
+        <mesh castShadow receiveShadow position={[0, -0.05, -0.16]} rotation={[1.25, 0, 0]}>
           <coneGeometry args={[0.09, 0.52, 5]} />
           <meshStandardMaterial color={FUR} flatShading roughness={1} />
         </mesh>

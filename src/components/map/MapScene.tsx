@@ -1,11 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { MapControls, Html, useTexture, TransformControls } from '@react-three/drei';
-import { EffectComposer, DepthOfField } from '@react-three/postprocessing';
-import type { DepthOfFieldEffect } from 'postprocessing';
 import type { MapControls as MapControlsImpl } from 'three-stdlib';
 import {
   markerToWorld,
@@ -15,31 +13,53 @@ import {
   MAP_HEIGHT,
   type HoleMarker,
   type TerrainConfig,
-  type TreeConfig,
   type LensConfig,
   type HoleView,
+  type MapConfig,
+  type PaintStroke,
+  type ScatterStroke,
 } from '@/data/holeMarkers';
 import Kangaroos from './Kangaroos';
+import ScatterLayer from './trees/ScatterLayer';
+import ScatterBrush from './trees/ScatterBrush';
+import SkyAndLights from './environment/SkyAndLights';
+import Clouds from './environment/Clouds';
+import PostEffects from './environment/PostEffects';
+import PaintedGround from './paint/PaintedGround';
+import PaintBrush from './paint/PaintBrush';
+import { PaintRaster } from './paint/PaintRaster';
+import Carts from './carts/Carts';
+import PropsLayer from './PropsLayer';
+import RouteEditor from './RouteEditor';
+import ExportFrame from './export/ExportFrame';
+import type { EditorState, EditTarget, ExportSettings } from './ui/configTypes';
 
 export type CameraView = { position: [number, number, number]; target: [number, number, number] };
-
-export type EditTarget = 'flag' | 'tee';
+export type { EditTarget };
 
 type MapSceneProps = {
-  markers: HoleMarker[];
-  tees: HoleMarker[];
+  // the live config draft: markers, tees, props, routes, paint and look
+  config: MapConfig;
+  // editor state while the config panel is open, null when it is closed
+  editor: EditorState | null;
   selectedHole: number | null;
   onSelectHole: (hole: number | null) => void;
-  configMode: boolean;
-  editHole: number | null;
-  editTarget: EditTarget;
-  onEditHole: (hole: number | null) => void;
+  onEditorChange: (patch: Partial<EditorState>) => void;
   onMarkerDragged: (hole: number, u: number, v: number) => void;
   onTeeDragged: (hole: number, u: number, v: number) => void;
+  onPropMoved: (id: string, patch: { u?: number; v?: number; rotation?: number }) => void;
+  onRoutePointMoved: (
+    routeId: string,
+    index: number,
+    u: number,
+    v: number,
+    bridge: { id: string; end: 0 | 1 } | null
+  ) => void;
+  onStrokeCommit: (stroke: PaintStroke) => void;
+  onScatterCommit: (stroke: Omit<ScatterStroke, 'seed'>) => void;
   onReady?: (api: { getView: () => CameraView }) => void;
   reducedMotion?: boolean;
-  terrain: TerrainConfig;
-  trees: TreeConfig;
+  // the lens currently in effect (per hole override or the default)
   lens: LensConfig;
   // the hole currently driving the camera (selection, or preview in config
   // mode) and its saved view, if any
@@ -47,21 +67,19 @@ type MapSceneProps = {
   holeView: HoleView | null;
   // manual pan/zoom/rotate is reserved for the config editor
   controlsEnabled: boolean;
+  // the plate export is being framed, so the moving and decorative parts come
+  // out of the scene and the labels take over
+  exportMode: boolean;
+  exportSettings: ExportSettings;
+  onExportChange: (patch: Partial<ExportSettings>) => void;
 };
 
 const OUTER_SCALE = 1.5;
 
-/* ---------- deterministic noise ---------- */
+// a stable empty array, so hiding the props does not remount the layer
+const EMPTY_PROPS: MapConfig['props'] = [];
 
-function mulberry32(seed: number) {
-  return () => {
-    seed |= 0;
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+/* ---------- deterministic noise ---------- */
 
 function vnHash(x: number, z: number) {
   const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
@@ -88,29 +106,36 @@ function fbm(x: number, z: number) {
   );
 }
 
-/* ---------- Ground ---------- */
+// Height of the surrounding hills at a world point. The flat rectangle that
+// carries the course art stays at zero; beyond it the ground swells.
+const HILL_BASE_Y = -0.06;
+function hillHeight(x: number, z: number, elevation: number) {
+  const flatX = (MAP_WIDTH * OUTER_SCALE) / 2 - 0.3;
+  const flatZ = (MAP_HEIGHT * OUTER_SCALE) / 2 - 0.3;
+  const dx = Math.max(0, Math.abs(x) - flatX);
+  const dz = Math.max(0, Math.abs(z) - flatZ);
+  const d = Math.hypot(dx, dz);
+  const env = Math.min(1, d / 5.5);
+  const smooth = env * env * (3 - 2 * env);
+  return HILL_BASE_Y + smooth * elevation * (0.3 + fbm(x, z));
+}
 
-function Ground() {
-  const texture = useTexture('/mapmedia/basemap.jpg');
+/* ---------- Surroundings ---------- */
+
+// Runs once when drei hands over the (cached) texture, before it uploads it.
+function prepareOuterTexture(texture: THREE.Texture) {
+  if (texture.colorSpace === THREE.SRGBColorSpace && texture.anisotropy === 4) return;
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-
-  return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
-      <planeGeometry args={[MAP_WIDTH, MAP_HEIGHT]} />
-      <meshBasicMaterial map={texture} toneMapped={false} />
-    </mesh>
-  );
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
 }
 
 function Surroundings() {
-  const texture = useTexture('/mapmedia/basemap-outer.jpg');
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  const texture = useTexture('/mapmedia/basemap-outer.jpg', prepareOuterTexture);
 
   return (
     <>
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[MAP_WIDTH * OUTER_SCALE, MAP_HEIGHT * OUTER_SCALE]} />
         <meshBasicMaterial map={texture} toneMapped={false} />
       </mesh>
@@ -118,90 +143,6 @@ function Surroundings() {
         <circleGeometry args={[70, 48]} />
         <meshBasicMaterial color="#4a7a44" />
       </mesh>
-    </>
-  );
-}
-
-/* ---------- Low-poly clouds ---------- */
-
-type CloudSpec = {
-  x: number;
-  z: number;
-  y: number;
-  scale: number;
-  speed: number;
-  puffs: { dx: number; dz: number; dy: number; r: number }[];
-};
-
-function makeClouds(count: number, seedFn: () => number): CloudSpec[] {
-  const clouds: CloudSpec[] = [];
-  for (let i = 0; i < count; i++) {
-    const puffCount = 3 + Math.floor(seedFn() * 3);
-    const puffs = [];
-    for (let p = 0; p < puffCount; p++) {
-      puffs.push({
-        dx: (seedFn() - 0.5) * 1.6,
-        dz: (seedFn() - 0.5) * 0.8,
-        dy: seedFn() * 0.25,
-        r: 0.28 + seedFn() * 0.35,
-      });
-    }
-    clouds.push({
-      x: (seedFn() - 0.5) * MAP_WIDTH * 1.2,
-      z: (seedFn() - 0.5) * MAP_HEIGHT * 1.1,
-      y: 2.6 + seedFn() * 1.4,
-      scale: 0.7 + seedFn() * 0.9,
-      speed: 0.08 + seedFn() * 0.1,
-      puffs,
-    });
-  }
-  return clouds;
-}
-
-function Cloud({ spec, frozen }: { spec: CloudSpec; frozen: boolean }) {
-  const group = useRef<THREE.Group>(null);
-  const shadow = useRef<THREE.Mesh>(null);
-  const x = useRef(spec.x);
-
-  useFrame((_, delta) => {
-    if (frozen || !group.current || !shadow.current) return;
-    x.current += spec.speed * delta;
-    const limit = MAP_WIDTH * 0.75;
-    if (x.current > limit) x.current = -limit;
-    group.current.position.x = x.current;
-    shadow.current.position.x = x.current;
-  });
-
-  return (
-    <>
-      <group ref={group} position={[spec.x, spec.y, spec.z]} scale={spec.scale}>
-        {spec.puffs.map((p, i) => (
-          <mesh key={i} position={[p.dx, p.dy, p.dz]}>
-            <icosahedronGeometry args={[p.r, 0]} />
-            <meshStandardMaterial color="#ffffff" flatShading roughness={1} transparent opacity={0.96} />
-          </mesh>
-        ))}
-      </group>
-      <mesh
-        ref={shadow}
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[spec.x, 0.02, spec.z]}
-        scale={spec.scale}
-      >
-        <circleGeometry args={[0.9, 6]} />
-        <meshBasicMaterial color="#0a1628" transparent opacity={0.05} depthWrite={false} />
-      </mesh>
-    </>
-  );
-}
-
-function Clouds({ frozen }: { frozen: boolean }) {
-  const clouds = useMemo(() => makeClouds(8, mulberry32(42)), []);
-  return (
-    <>
-      {clouds.map((c, i) => (
-        <Cloud key={i} spec={c} frozen={frozen} />
-      ))}
     </>
   );
 }
@@ -235,6 +176,8 @@ function Bird({ offset, frozen }: { offset: number; frozen: boolean }) {
     return new THREE.ShapeGeometry(shape);
   }, []);
 
+  useEffect(() => () => wingGeo.dispose(), [wingGeo]);
+
   return (
     <group ref={body}>
       <mesh ref={left} geometry={wingGeo} rotation={[-Math.PI / 2.4, 0, 0]}>
@@ -249,31 +192,29 @@ function Bird({ offset, frozen }: { offset: number; frozen: boolean }) {
 
 /* ---------- Rolling forested hills ---------- */
 
+// Grades the forest tile through the terrain sliders. The source is loaded by
+// drei (which suspends until it is ready), so the grading itself is a pure
+// derivation and does not need to bounce through state.
 function useGradedForestTexture(cfg: TerrainConfig) {
-  const [img, setImg] = useState<HTMLImageElement | null>(null);
-  const [texture, setTexture] = useState<THREE.CanvasTexture | null>(null);
+  const source = useTexture('/mapmedia/forest-tile.jpg');
+  const { blackPoint, whitePoint, contrast, saturation, texScale } = cfg;
 
-  useEffect(() => {
-    const image = new window.Image();
-    image.src = '/mapmedia/forest-tile.jpg';
-    image.onload = () => setImg(image);
-  }, []);
-
-  useEffect(() => {
-    if (!img) return;
+  const texture = useMemo(() => {
+    const img = source.image as HTMLImageElement | undefined;
+    if (!img || !img.width) return null;
     const canvas = document.createElement('canvas');
     canvas.width = img.width;
     canvas.height = img.height;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) return null;
     ctx.drawImage(img, 0, 0);
     const id = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const d = id.data;
-    const black = cfg.blackPoint;
-    const white = Math.max(black + 5, cfg.whitePoint);
+    const black = blackPoint;
+    const white = Math.max(black + 5, whitePoint);
     const range = white - black;
-    const cf = (259 * (cfg.contrast + 255)) / (255 * (259 - cfg.contrast));
-    const sat = cfg.saturation;
+    const cf = (259 * (contrast + 255)) / (255 * (259 - contrast));
+    const sat = saturation;
     for (let i = 0; i < d.length; i += 4) {
       let r = ((d[i] - black) / range) * 255;
       let g = ((d[i + 1] - black) / range) * 255;
@@ -292,17 +233,21 @@ function useGradedForestTexture(cfg: TerrainConfig) {
     tex.wrapS = THREE.MirroredRepeatWrapping;
     tex.wrapT = THREE.MirroredRepeatWrapping;
     tex.anisotropy = 8;
-    setTexture((prev) => {
-      prev?.dispose();
-      return tex;
-    });
-  }, [img, cfg.blackPoint, cfg.whitePoint, cfg.contrast, cfg.saturation]);
+    return tex;
+    // texScale is deliberately absent: it only scales the lookup, so folding
+    // it in here would re-grade every pixel of the tile and upload a whole new
+    // texture on each step of the Texture size slider.
+  }, [source, blackPoint, whitePoint, contrast, saturation]);
 
   useEffect(() => {
     if (!texture) return;
-    texture.repeat.set(cfg.texScale, cfg.texScale * 0.62);
-    texture.needsUpdate = true;
-  }, [texture, cfg.texScale]);
+    return () => texture.dispose();
+  }, [texture]);
+
+  useLayoutEffect(() => {
+    if (!texture) return;
+    texture.repeat.set(texScale, texScale * 0.62);
+  }, [texture, texScale]);
 
   return texture;
 }
@@ -315,18 +260,10 @@ function Hills({ terrain }: { terrain: TerrainConfig }) {
     const H = 34;
     const geo = new THREE.PlaneGeometry(W, H, 104, 68);
     const pos = geo.attributes.position;
-    const flatX = (MAP_WIDTH * OUTER_SCALE) / 2 - 0.3;
-    const flatZ = (MAP_HEIGHT * OUTER_SCALE) / 2 - 0.3;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = -pos.getY(i);
-      const dx = Math.max(0, Math.abs(x) - flatX);
-      const dz = Math.max(0, Math.abs(z) - flatZ);
-      const d = Math.hypot(dx, dz);
-      const env = Math.min(1, d / 5.5);
-      const smooth = env * env * (3 - 2 * env);
-      const h = smooth * terrain.elevation * (0.3 + fbm(x, z));
-      pos.setZ(i, h);
+      pos.setZ(i, hillHeight(x, z, terrain.elevation) - HILL_BASE_Y);
     }
     geo.rotateX(-Math.PI / 2);
     geo.computeVertexNormals();
@@ -337,90 +274,9 @@ function Hills({ terrain }: { terrain: TerrainConfig }) {
 
   if (!texture) return null;
   return (
-    <mesh geometry={geometry} position={[0, -0.06, 0]}>
+    <mesh geometry={geometry} position={[0, HILL_BASE_Y, 0]} receiveShadow>
       <meshStandardMaterial map={texture} flatShading roughness={1} />
     </mesh>
-  );
-}
-
-/* ---------- Instanced forest: organic clumped scatter ---------- */
-
-const TREE_SHADES = ['#4a8a3d', '#549a44', '#5da84c', '#6bb75a', '#417a36'];
-
-function ForestRing({ trees }: { trees: TreeConfig }) {
-  const meshRef = useRef<THREE.InstancedMesh>(null);
-
-  const { matrices, shadeIndex } = useMemo(() => {
-    const rand = mulberry32(1953);
-    const dummy = new THREE.Object3D();
-    const matrices: THREE.Matrix4[] = [];
-    const shadeIndex: number[] = [];
-    const innerX = MAP_WIDTH / 2 + 0.05;
-    const innerZ = MAP_HEIGHT / 2 + 0.05;
-    const outerX = (MAP_WIDTH * OUTER_SCALE) / 2 + 2.5;
-    const outerZ = (MAP_HEIGHT * OUTER_SCALE) / 2 + 2.5;
-    const TARGET = 700;
-    let placed = 0;
-    let guard = 0;
-    while (placed < TARGET && guard < 40000) {
-      guard++;
-      const x = (rand() * 2 - 1) * outerX;
-      const z = (rand() * 2 - 1) * outerZ;
-      // keep the course clear
-      if (Math.abs(x) < innerX && Math.abs(z) < innerZ) continue;
-      // organic clumping: density from noise, gently higher near the course
-      // edge, with no relation to the rectangle's straight sides
-      const dx = Math.max(0, Math.abs(x) - innerX);
-      const dz = Math.max(0, Math.abs(z) - innerZ);
-      const edgeDist = Math.hypot(dx, dz);
-      const clump = fbm(x * 0.9 + 71.3, z * 0.9 + 29.4);
-      const density = Math.max(0.06, 0.85 - edgeDist * 0.09) * (clump * 1.5 - 0.15);
-      if (rand() > density) continue;
-      const s = 0.09 + rand() * 0.17;
-      dummy.position.set(x, s * 0.7, z);
-      dummy.scale.set(s, s * (0.9 + rand() * 0.5), s);
-      dummy.rotation.y = rand() * Math.PI;
-      dummy.updateMatrix();
-      matrices.push(dummy.matrix.clone());
-      shadeIndex.push(Math.floor(rand() * TREE_SHADES.length));
-      placed++;
-    }
-    return { matrices, shadeIndex };
-  }, []);
-
-  // colors react to the config sliders
-  useEffect(() => {
-    const mesh = meshRef.current;
-    if (!mesh) return;
-    const hsl = { h: 0, s: 0, l: 0 };
-    shadeIndex.forEach((si, i) => {
-      const c = new THREE.Color(TREE_SHADES[si]);
-      c.getHSL(hsl);
-      c.setHSL(
-        (hsl.h + trees.hue / 360 + 1) % 1,
-        Math.min(1, Math.max(0, hsl.s * trees.saturation)),
-        Math.min(1, Math.max(0, hsl.l * trees.lightness))
-      );
-      mesh.setColorAt(i, c);
-    });
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [trees.hue, trees.saturation, trees.lightness, shadeIndex]);
-
-  return (
-    <instancedMesh
-      ref={(mesh) => {
-        meshRef.current = mesh;
-        if (!mesh) return;
-        matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-        mesh.count = matrices.length;
-        mesh.instanceMatrix.needsUpdate = true;
-      }}
-      args={[undefined, undefined, 700]}
-      frustumCulled={false}
-    >
-      <icosahedronGeometry args={[1, 0]} />
-      <meshStandardMaterial flatShading roughness={1} />
-    </instancedMesh>
   );
 }
 
@@ -440,15 +296,15 @@ function FlagPin({
 }) {
   return (
     <group position={position} ref={(obj) => registerObject(hole, obj)}>
-      <mesh position={[0, 0.28, 0]}>
+      <mesh position={[0, 0.28, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.012, 0.012, 0.56, 6]} />
         <meshStandardMaterial color="#ffffff" flatShading />
       </mesh>
-      <mesh position={[0.09, 0.48, 0]} rotation={[0, 0, -0.08]}>
+      <mesh position={[0.09, 0.48, 0]} rotation={[0, 0, -0.08]} castShadow receiveShadow>
         <boxGeometry args={[0.18, 0.11, 0.015]} />
         <meshStandardMaterial color={active ? '#ffd23f' : '#ff5f4e'} flatShading />
       </mesh>
-      <mesh position={[0, 0.02, 0]}>
+      <mesh position={[0, 0.02, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.09, 0.11, 0.05, 8]} />
         <meshStandardMaterial color="#fdf6e3" flatShading />
       </mesh>
@@ -479,11 +335,11 @@ function TeeSite({
       {/* golf ball on a peg, revealed when the hole is open or being edited */}
       {highlight && (
         <>
-          <mesh position={[0, 0.09, 0]}>
+          <mesh position={[0, 0.09, 0]} castShadow receiveShadow>
             <icosahedronGeometry args={[0.05, 1]} />
             <meshStandardMaterial color="#ffffff" flatShading />
           </mesh>
-          <mesh position={[0, 0.03, 0]}>
+          <mesh position={[0, 0.03, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[0.012, 0.02, 0.07, 6]} />
             <meshStandardMaterial color="#ff5f4e" flatShading />
           </mesh>
@@ -500,12 +356,11 @@ function TeeSite({
             onClick();
           }}
           aria-label={`Open hole ${hole} details`}
-          className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-[3px] text-base font-bold shadow-lg shadow-[#1d3557]/20 transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+          className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-[3px] text-base font-bold transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
             highlight
-              ? 'scale-110 border-[#ffd23f] bg-white text-[#1d3557]'
-              : 'border-white bg-[#ffd23f] text-[#1d3557] hover:scale-110'
+              ? 'scale-110 border-gold-400 bg-white text-navy-950'
+              : 'border-white bg-gold-400 text-navy-950 hover:scale-110'
           }`}
-          style={{ fontFamily: 'var(--font-primary)' }}
         >
           {hole}
         </button>
@@ -573,43 +428,6 @@ function FlightLine({
   );
 }
 
-/* ---------- Depth of field ---------- */
-
-function Effects({
-  lens,
-  focusPoint,
-  controlsRef,
-}: {
-  lens: LensConfig;
-  focusPoint: [number, number, number] | null;
-  controlsRef: React.RefObject<MapControlsImpl | null>;
-}) {
-  const dofRef = useRef<DepthOfFieldEffect>(null);
-  const vec = useMemo(() => new THREE.Vector3(), []);
-
-  useFrame(() => {
-    const effect = dofRef.current;
-    if (!effect) return;
-    effect.bokehScale = lens.bokehScale;
-    const coc = effect.circleOfConfusionMaterial;
-    coc.worldFocusRange = lens.focusRange;
-    if (lens.focusDistance != null) {
-      effect.target = null;
-      coc.worldFocusDistance = lens.focusDistance;
-    } else if (focusPoint) {
-      effect.target = vec.set(focusPoint[0], focusPoint[1], focusPoint[2]);
-    } else if (controlsRef.current) {
-      effect.target = controlsRef.current.target;
-    }
-  });
-
-  return (
-    <EffectComposer>
-      <DepthOfField ref={dofRef} bokehScale={lens.bokehScale} focusDistance={0.02} focalLength={0.05} />
-    </EffectComposer>
-  );
-}
-
 /* ---------- Camera rig ---------- */
 
 function CameraRig({
@@ -653,20 +471,32 @@ function CameraRig({
     []
   );
 
-  const registered = useRef(false);
-  if (!registered.current && onReady) {
-    registered.current = true;
+  // hand the page a way to read the live camera; it is only ever called from
+  // an editor button, so registering after mount is soon enough
+  useEffect(() => {
+    if (!onReady) return;
     onReady({
       getView: () => ({
         position: camera.position.toArray() as [number, number, number],
         target: (controlsRef.current?.target.toArray() ?? [0, 0, 0]) as [number, number, number],
       }),
     });
-  }
+  }, [onReady, camera, controlsRef]);
 
-  const lastSelection = useRef<number | null | undefined>(undefined);
-  if (lastSelection.current !== selectedHole) {
-    lastSelection.current = selectedHole;
+  // Arm a fly-to whenever the driving hole changes. The move itself happens in
+  // useFrame, so setting it up one frame later than the render is invisible.
+  //
+  // The guard matters: this effect was observed re-running with none of its
+  // dependencies changed, which threw the camera back to the default view
+  // every time the editor re-rendered, most visibly on Save. Re-arming is only
+  // ever correct when the hole being framed actually changed, so anything else
+  // leaves the camera exactly where the user put it.
+  const armedFor = useRef<{ hole: number | null; view: HoleView | null } | null>(null);
+  useEffect(() => {
+    const previous = armedFor.current;
+    if (previous && previous.hole === selectedHole && previous.view === holeView) return;
+    armedFor.current = { hole: selectedHole, view: holeView };
+
     loop.armed = false;
     loop.running = false;
     loop.tau = 0;
@@ -699,7 +529,10 @@ function CameraRig({
       goal.active = false;
       loop.armed = false;
     }
-  }
+    // markers move while the flag gizmo is dragged; re-arming on every such
+    // change would fight the drag, so only the selection drives this
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedHole, holeView, reducedMotion, goal, loop, HOME_POS, HOME_TARGET, camera, controlsRef]);
 
   useFrame((_, delta) => {
     // fov glides toward the active lens setting
@@ -754,27 +587,56 @@ function CameraRig({
   );
 }
 
+/* ---------- Paint raster lifecycle ---------- */
+
+// Keeps the offscreen paint canvases in step with the config. A stroke the
+// brush just committed is already stamped, so replaying every stroke for it
+// would be wasted work and a visible flash; that one case is skipped.
+function usePaintRaster(strokes: PaintStroke[]) {
+  const raster = useMemo(() => new PaintRaster(), []);
+  const applied = useRef<PaintStroke[] | null>(null);
+
+  useEffect(() => () => raster.dispose(), [raster]);
+
+  useEffect(() => {
+    const prev = applied.current;
+    applied.current = strokes;
+    if (
+      prev &&
+      strokes.length === prev.length + 1 &&
+      prev.every((s, i) => s === strokes[i])
+    ) {
+      return;
+    }
+    raster.replay(strokes);
+  }, [strokes, raster]);
+
+  return raster;
+}
+
 /* ---------- Scene root ---------- */
 
 export default function MapScene({
-  markers,
-  tees,
+  config,
+  editor,
   selectedHole,
   onSelectHole,
-  configMode,
-  editHole,
-  editTarget,
-  onEditHole,
+  onEditorChange,
   onMarkerDragged,
   onTeeDragged,
+  onPropMoved,
+  onRoutePointMoved,
+  onStrokeCommit,
+  onScatterCommit,
   onReady,
   reducedMotion,
-  terrain,
-  trees,
   lens,
   cameraHole,
   holeView,
   controlsEnabled,
+  exportMode,
+  exportSettings,
+  onExportChange,
 }: MapSceneProps) {
   const frozen = !!reducedMotion;
   const controlsRef = useRef<MapControlsImpl | null>(null);
@@ -784,41 +646,98 @@ export default function MapScene({
   const pinObjects = useRef<Record<number, THREE.Group | null>>({});
   const teeObjects = useRef<Record<number, THREE.Group | null>>({});
 
-  const activeHole = configMode ? editHole : selectedHole;
+  const { markers, tees, terrain, trees, env, paint, scatter, props: placedProps, routes } = config;
+  const raster = usePaintRaster(paint.strokes);
+
+  const configMode = editor !== null;
+  const editHole = editor?.tab === 'holes' || editor?.tab === 'view' ? editor.editHole : null;
+  const editTarget: EditTarget = editor?.editTarget ?? 'flag';
+  const activeHole = configMode ? (editor?.editHole ?? null) : selectedHole;
   const activeMarker = activeHole !== null ? markers.find((m) => m.hole === activeHole) : undefined;
   const activeTee = activeHole !== null ? tees.find((t) => t.hole === activeHole) : undefined;
 
   const editObject =
-    configMode && editHole !== null
+    editor?.tab === 'holes' && editHole !== null
       ? editTarget === 'flag'
         ? (pinObjects.current[editHole] ?? null)
         : (teeObjects.current[editHole] ?? null)
       : null;
 
   const focusPoint = activeMarker ? markerToWorld(activeMarker) : null;
+  // Both brushes bind capture-phase pointerdown on the canvas and both take
+  // the controls, so the open tab decides which one is live.
+  const paintActive = editor?.tab === 'paint' && editor.brushEnabled;
+  const scatterActive = editor?.tab === 'scatter' && editor.scatterEnabled;
+  const cartsRunning = routes.some((r) => r.carts > 0);
+
+  // The plate is a course plan, so everything that moves or decorates is
+  // dropped: fog, birds, carts, the flag pins and the hole number cards. The
+  // rest is on the export tab's include toggles.
+  const showBirds = !exportMode;
+  const showCarts = cartsRunning && !exportMode;
+  const showFlags = !exportMode;
+  const showCards = !exportMode;
+  const showRoos = exportMode ? exportSettings.showKangaroos : true;
+  const showClouds = exportMode ? exportSettings.showClouds : true;
+  const showTrees = exportMode ? exportSettings.showTrees : true;
+  const showProps = exportMode ? exportSettings.showProps : true;
+
+  // yards a route points at, so an unused one can stay hidden on the public map
+  const connectedYards = useMemo(() => {
+    const ids = new Set<string>();
+    for (const r of routes) if (r.yardId) ids.add(r.yardId);
+    return ids;
+  }, [routes]);
+
+  // trees in the outer band follow the hills rather than floating on y = 0
+  const groundHeight = useCallback(
+    (x: number, z: number) => Math.max(0, hillHeight(x, z, terrain.elevation)),
+    [terrain.elevation]
+  );
 
   return (
     <>
-      <color attach="background" args={['#aadcf7']} />
-      <fog attach="fog" args={['#c3e8fc', 16, 40]} />
-      <ambientLight intensity={1.25} color="#fffaf0" />
-      <hemisphereLight args={['#cde9ff', '#9fc78a', 0.55]} />
-      <directionalLight position={[6, 10, 4]} intensity={1.0} color="#fff2d0" />
+      <SkyAndLights env={exportMode ? { ...env, fogDensity: 0 } : env} />
 
-      <Ground />
+      <PaintedGround raster={raster} style={paint.style} order={paint.order} env={env} />
       <Surroundings />
       <Hills terrain={terrain} />
-      <ForestRing trees={trees} />
-      <Clouds frozen={frozen} />
-      <group>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <Bird key={i} offset={i} frozen={frozen} />
-        ))}
-      </group>
-      <Kangaroos frozen={frozen} />
+      {showTrees && <ScatterLayer strokes={scatter.strokes} trees={trees} groundHeight={groundHeight} />}
+      {showClouds && <Clouds frozen={frozen} />}
+      {showBirds && (
+        <group>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Bird key={i} offset={i} frozen={frozen} />
+          ))}
+        </group>
+      )}
+      {showRoos && <Kangaroos frozen={frozen} />}
 
-      {/* flags mark the greens (visual only) */}
-      {markers.map((m) => (
+      <PropsLayer
+        props={showProps ? placedProps : EMPTY_PROPS}
+        connectedYards={connectedYards}
+        editor={editor}
+        controlsRef={controlsRef}
+        onEditorChange={onEditorChange}
+        onPropMoved={onPropMoved}
+      />
+
+      {showCarts && <Carts routes={routes} props={placedProps} frozen={frozen} />}
+
+      {editor?.tab === 'routes' && (
+        <RouteEditor
+          routes={routes}
+          props={placedProps}
+          editor={editor}
+          controlsRef={controlsRef}
+          onEditorChange={onEditorChange}
+          onRoutePointMoved={onRoutePointMoved}
+        />
+      )}
+
+      {/* flags mark the greens (visual only), and the plate prints labels
+          instead of them */}
+      {showFlags && markers.map((m) => (
         <FlagPin
           key={m.hole}
           hole={m.hole}
@@ -830,17 +749,20 @@ export default function MapScene({
         />
       ))}
 
-      {/* the clickable hole numbers live at the tees */}
-      {tees.map((t) => (
+      {/* the clickable hole numbers live at the tees; the plate prints its own */}
+      {showCards && tees.map((t) => (
         <TeeSite
           key={t.hole}
           hole={t.hole}
           position={markerToWorld(t)}
           active={!configMode && selectedHole === t.hole}
-          editing={configMode && editHole === t.hole}
+          editing={configMode && editor?.editHole === t.hole}
           onClick={() => {
             if (configMode) {
-              onEditHole(editHole === t.hole ? null : t.hole);
+              onEditorChange({
+                editHole: editor?.editHole === t.hole ? null : t.hole,
+                editTarget: 'flag',
+              });
             } else {
               onSelectHole(selectedHole === t.hole ? null : t.hole);
             }
@@ -852,7 +774,7 @@ export default function MapScene({
       ))}
 
       {/* ball flight from tee to green while a hole is open or edited */}
-      {activeHole !== null && activeMarker && activeTee && (
+      {!exportMode && activeHole !== null && activeMarker && activeTee && (
         <FlightLine
           key={`${activeHole}-${activeTee.u.toFixed(4)}-${activeTee.v.toFixed(4)}-${activeMarker.u.toFixed(4)}-${activeMarker.v.toFixed(4)}`}
           tee={markerToWorld(activeTee)}
@@ -861,7 +783,34 @@ export default function MapScene({
         />
       )}
 
-      {editObject && (
+      {paintActive && editor && (
+        <PaintBrush
+          active
+          layer={editor.paintLayer}
+          radius={editor.brushRadius}
+          hardness={editor.brushHardness}
+          erase={editor.brushErase}
+          raster={raster}
+          controlsRef={controlsRef}
+          onStrokeCommit={onStrokeCommit}
+        />
+      )}
+
+      {scatterActive && editor && (
+        <ScatterBrush
+          active
+          species={editor.scatterSpecies}
+          radius={editor.scatterRadius}
+          density={editor.scatterDensity}
+          size={editor.scatterSize}
+          sizeJitter={editor.scatterJitter}
+          erase={editor.scatterErase}
+          controlsRef={controlsRef}
+          onStrokeCommit={onScatterCommit}
+        />
+      )}
+
+      {editObject && editHole !== null && (
         <TransformControls
           object={editObject}
           mode="translate"
@@ -872,20 +821,28 @@ export default function MapScene({
           }}
           onMouseUp={() => {
             if (controlsRef.current) controlsRef.current.enabled = true;
-            if (editObject && editHole !== null) {
-              editObject.position.y = 0;
-              const { u, v } = worldToMarker(editObject.position.x, editObject.position.z);
-              if (editTarget === 'flag') onMarkerDragged(editHole, u, v);
-              else onTeeDragged(editHole, u, v);
-            }
+            editObject.position.y = 0;
+            const { u, v } = worldToMarker(editObject.position.x, editObject.position.z);
+            // clamp here rather than letting the save endpoint do it, so the
+            // marker on screen is the marker that gets stored
+            const cu = THREE.MathUtils.clamp(u, 0, 1);
+            const cv = THREE.MathUtils.clamp(v, 0, 1);
+            if (editTarget === 'flag') onMarkerDragged(editHole, cu, cv);
+            else onTeeDragged(editHole, cu, cv);
           }}
           onObjectChange={() => {
-            if (editObject) editObject.position.y = 0;
+            editObject.position.y = 0;
           }}
         />
       )}
 
-      <Effects lens={lens} focusPoint={focusPoint} controlsRef={controlsRef} />
+      {exportMode && (
+        <ExportFrame settings={exportSettings} onSettingsChange={onExportChange} controlsRef={controlsRef} />
+      )}
+
+      {!exportMode && (
+        <PostEffects lens={lens} env={env} focusPoint={focusPoint} controlsRef={controlsRef} />
+      )}
 
       <CameraRig
         selectedHole={cameraHole}
