@@ -15,17 +15,9 @@ import {
   input,
 } from '@/components/admin/ui';
 import { useCollection } from '@/lib/admin/useCollection';
+import { GALLERY_SHAPES, galleryPreset } from '@/lib/admin/imagePresets';
 import { GALLERY_SECTIONS, type GalleryImageRow, type GallerySection } from '@/lib/types';
 
-// The gallery lays photos out in masonry columns, so each one needs a fixed
-// shape to reserve space with while it loads.
-const SHAPES: { value: string; label: string }[] = [
-  { value: 'aspect-[4/3]', label: 'Landscape' },
-  { value: 'aspect-[16/10]', label: 'Wide' },
-  { value: 'aspect-[4/5]', label: 'Portrait' },
-  { value: 'aspect-[3/4]', label: 'Tall' },
-  { value: 'aspect-square', label: 'Square' },
-];
 
 const SECTION_TITLES: Record<GallerySection, string> = {
   course: 'Out on the course',
@@ -98,6 +90,10 @@ export default function GalleryAdminPage() {
                           value={photo.image_url}
                           onChange={(url) => photos.update(photo.id, { image_url: url })}
                           folder={`gallery/${section}`}
+                          preset={galleryPreset(photo.aspect)}
+                          shapes={GALLERY_SHAPES}
+                          shapeValue={photo.aspect}
+                          onShapeChange={(aspect) => photos.update(photo.id, { aspect })}
                         />
                         <div className="grid gap-4 sm:grid-cols-2">
                           <Field
@@ -117,7 +113,7 @@ export default function GalleryAdminPage() {
                               onChange={(e) => photos.update(photo.id, { aspect: e.target.value })}
                               className={input}
                             >
-                              {SHAPES.map((shape) => (
+                              {GALLERY_SHAPES.map((shape) => (
                                 <option key={shape.value} value={shape.value}>
                                   {shape.label}
                                 </option>

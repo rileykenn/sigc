@@ -16,6 +16,7 @@ import {
   input,
   textarea,
 } from '@/components/admin/ui';
+import { PRESETS } from '@/lib/admin/imagePresets';
 import { useCollection } from '@/lib/admin/useCollection';
 import type { SponsorRow } from '@/lib/types';
 
@@ -85,6 +86,7 @@ export default function SponsorsPage() {
                       value={sponsor.logo_url ?? ''}
                       onChange={(url) => sponsors.update(sponsor.id, { logo_url: url || null })}
                       folder="sponsors"
+                      preset={PRESETS.logo}
                     />
                   </div>
                   <div className="flex shrink-0 flex-col items-center gap-1">

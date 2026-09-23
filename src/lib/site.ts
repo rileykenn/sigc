@@ -11,6 +11,8 @@
 // used when Supabase is empty or unreachable. Adding a field here is all that
 // is needed; no migration, no second list to keep in sync.
 
+import type { ImagePresetKey } from '@/lib/admin/imagePresets';
+
 export type SettingType = 'text' | 'textarea' | 'image';
 
 export type SettingField = {
@@ -19,6 +21,9 @@ export type SettingField = {
   type: SettingType;
   hint?: string;
   value: string;
+  /** Image fields only. The group id cannot stand in for this: sponsorship_image
+   *  and sponsors_image share a group but need different widths. */
+  preset?: ImagePresetKey;
 };
 
 export type SettingGroup = {
@@ -140,7 +145,7 @@ export const SETTING_GROUPS: SettingGroup[] = [
         value:
           'Sussex Inlet Golf Club is where members, locals and visitors enjoy a relaxed, fun round of golf, with friendly hospitality on a beautiful but challenging course.\n\nNine holes through native bushland, played here since 1953. The club is open seven days, with clubs and carts for hire if you are travelling light, and a fully licensed clubhouse to settle into after the round.',
       },
-      { key: 'welcome_image', label: 'Welcome photo', type: 'image', value: '/images/golfcourse.webp' },
+      { key: 'welcome_image', label: 'Welcome photo', type: 'image', preset: 'photo43', value: '/images/golfcourse.webp' },
       {
         key: 'welcome_image_alt',
         label: 'Welcome photo description',
@@ -168,7 +173,7 @@ export const SETTING_GROUPS: SettingGroup[] = [
         type: 'text',
         value: 'Check the Local Rules board at the clubhouse',
       },
-      { key: 'course_image', label: 'Course photo', type: 'image', value: '/images/drone/DJI_0120.webp' },
+      { key: 'course_image', label: 'Course photo', type: 'image', preset: 'wide', value: '/images/drone/DJI_0120.webp' },
       {
         key: 'course_image_alt',
         label: 'Course photo description',
@@ -215,14 +220,14 @@ export const SETTING_GROUPS: SettingGroup[] = [
         value:
           'Sussex Inlet Golf Club is a not-for-profit community club, run by a volunteer board for members and visitors across the Shoalhaven. Sponsorship goes straight into maintaining and improving the bushland course.',
       },
-      { key: 'sponsorship_image', label: 'Sponsorship photo', type: 'image', value: '/images/sponsership.webp' },
+      { key: 'sponsorship_image', label: 'Sponsorship photo', type: 'image', preset: 'wideSm', value: '/images/sponsership.webp' },
       {
         key: 'sponsors_body',
         label: 'Thanks to our sponsors',
         type: 'textarea',
         value: 'Generous local businesses help keep the club running. Their boards line the course.',
       },
-      { key: 'sponsors_image', label: 'Sponsor boards photo', type: 'image', value: '/images/sponsershipsigns2.webp' },
+      { key: 'sponsors_image', label: 'Sponsor boards photo', type: 'image', preset: 'wide', value: '/images/sponsershipsigns2.webp' },
     ],
   },
   {

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 import { SETTING_GROUPS, SITE_DEFAULTS, type SiteSettings } from '@/lib/site';
 import { Card, Field, ImageField, Loading, SaveButton, input, textarea } from '@/components/admin/ui';
+import { PRESETS } from '@/lib/admin/imagePresets';
 
 // Renders one or more groups from the settings registry as a form. Adding a
 // field to src/lib/site.ts is enough to make it editable here.
@@ -73,6 +74,7 @@ export default function SettingsForm({
                   value={values[field.key] ?? ''}
                   onChange={(url) => set(field.key, url)}
                   folder={group.id}
+                  preset={PRESETS[field.preset ?? 'wideSm']}
                 />
               ) : (
                 <Field key={field.key} label={field.label} hint={field.hint}>

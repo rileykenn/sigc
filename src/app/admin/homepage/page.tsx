@@ -15,6 +15,7 @@ import {
   SaveButton,
   input,
 } from '@/components/admin/ui';
+import { PRESETS } from '@/lib/admin/imagePresets';
 import { useCollection } from '@/lib/admin/useCollection';
 import type { HomeSlideRow } from '@/lib/types';
 
@@ -48,6 +49,7 @@ export default function HomepagePage() {
                     value={slide.image_url}
                     onChange={(url) => slides.update(slide.id, { image_url: url })}
                     folder="hero"
+                    preset={PRESETS.hero}
                   />
                   <Field
                     label="Photo description"

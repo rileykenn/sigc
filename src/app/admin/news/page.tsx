@@ -15,6 +15,7 @@ import {
   input,
   textarea,
 } from '@/components/admin/ui';
+import { PRESETS } from '@/lib/admin/imagePresets';
 import { useCollection } from '@/lib/admin/useCollection';
 import { NEWS_CATEGORIES, NEWS_CATEGORY_LABELS, type NewsCategory, type NewsRow } from '@/lib/types';
 
@@ -156,6 +157,7 @@ export default function NewsAdminPage() {
                     value={post.image_url ?? ''}
                     onChange={(url) => posts.update(post.id, { image_url: url || null })}
                     folder="news"
+                    preset={PRESETS.wideSm}
                   />
                 </div>
               </div>

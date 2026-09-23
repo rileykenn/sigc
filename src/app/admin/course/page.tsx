@@ -16,6 +16,7 @@ import {
   input,
   textarea,
 } from '@/components/admin/ui';
+import { PRESETS } from '@/lib/admin/imagePresets';
 import { useCollection } from '@/lib/admin/useCollection';
 import type { CourseRuleRow, HoleRow } from '@/lib/types';
 
@@ -131,6 +132,7 @@ export default function CourseGuidePage() {
                     value={hole.photo_url ?? ''}
                     onChange={(url) => holes.update(hole.id, { photo_url: url || null })}
                     folder="holes"
+                    preset={PRESETS.wideSm}
                   />
                 </div>
               </div>
