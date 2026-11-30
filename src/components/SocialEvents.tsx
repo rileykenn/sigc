@@ -47,8 +47,8 @@ export default async function SocialEvents() {
               </div>
               <div className="relative mt-10 aspect-[3/4] overflow-hidden border border-navy-950/10 sm:mt-16">
                 <Image
-                  src="/images/proshop-counter.jpg"
-                  alt="A golfer and a staff member sharing a laugh over a scorecard at the pro shop counter"
+                  src="/images/peopleplayinggolf.webp"
+                  alt="Two players on the green, one lining up a putt toward the flag"
                   fill
                   sizes="(max-width: 1024px) 50vw, 30vw"
                   className="object-cover"
