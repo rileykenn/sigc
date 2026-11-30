@@ -2,14 +2,19 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import BoardMembers from '@/components/BoardMembers';
 import PageHeader from '@/components/PageHeader';
 import { courseInfo } from '@/data/courseData';
+import { getDirectors } from '@/lib/content';
 
 export const metadata: Metadata = {
   title: 'About the club | Sussex Inlet Golf Club',
   description:
     'A not-for-profit community club on the NSW South Coast, playing here since 1953.',
 };
+
+// The board comes from the CMS.
+export const revalidate = 300;
 
 const h2 =
   'font-display text-3xl font-semibold tracking-tight text-navy-950 [text-wrap:balance] sm:text-4xl';
@@ -54,7 +59,15 @@ const facilities = [
   },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const directors = await getDirectors();
+  const hasBoard = directors.length > 0;
+  // The board band renders only once the club has entered a board. The bands
+  // after it swap colour with it, so white and sand alternate either way, and
+  // with no board the page is exactly as it was.
+  const bandA = hasBoard ? 'bg-white' : 'bg-sand-50';
+  const bandB = hasBoard ? 'bg-sand-50' : 'bg-white';
+
   return (
     <>
       <PageHeader
@@ -90,8 +103,24 @@ export default function AboutPage() {
         </div>
       </section>
 
+      {/* 2b: the board, straight after the line that mentions it */}
+      {hasBoard && (
+        <section
+          id="board"
+          aria-labelledby="board-heading"
+          className="scroll-mt-20 bg-sand-50 py-16 sm:py-24"
+        >
+          <div className="mx-auto max-w-3xl px-6">
+            <h2 id="board-heading" className={h2}>
+              The board
+            </h2>
+            <BoardMembers directors={directors} />
+          </div>
+        </section>
+      )}
+
       {/* 3: the course today */}
-      <section className="bg-sand-50 py-16 sm:py-24">
+      <section className={`${bandA} py-16 sm:py-24`}>
         <div className="mx-auto max-w-3xl px-6">
           <h2 className={h2}>The course today</h2>
           <p className={`mt-6 ${body}`}>
@@ -121,7 +150,7 @@ export default function AboutPage() {
       </section>
 
       {/* 4: around the club. The column widens here so the list and photo sit side by side. */}
-      <section className="bg-white py-16 sm:py-24">
+      <section className={`${bandB} py-16 sm:py-24`}>
         <div className="mx-auto max-w-6xl px-6">
           <h2 className={h2}>Around the club</h2>
           <div className="mt-10 grid gap-10 lg:grid-cols-12">
@@ -150,7 +179,7 @@ export default function AboutPage() {
       </section>
 
       {/* 5: the blue tree */}
-      <section className="bg-sand-50 py-16 sm:py-24">
+      <section className={`${bandA} py-16 sm:py-24`}>
         <div className="mx-auto max-w-3xl px-6">
           <h2 className={h2}>The blue tree on the third</h2>
           <p className={`mt-6 ${body}`}>
@@ -169,7 +198,7 @@ export default function AboutPage() {
       </section>
 
       {/* 6: sponsors */}
-      <section className="bg-white py-16 sm:py-24">
+      <section className={`${bandB} py-16 sm:py-24`}>
         <div className="mx-auto max-w-3xl px-6">
           <h2 className={h2}>Backed by local business</h2>
           <p className={`mt-6 ${body}`}>
@@ -186,7 +215,7 @@ export default function AboutPage() {
       </section>
 
       {/* 7: closing link */}
-      <section className="border-t border-navy-950/15 bg-sand-50 py-12 sm:py-16">
+      <section className={`border-t border-navy-950/15 ${bandA} py-12 sm:py-16`}>
         <div className="mx-auto max-w-3xl px-6">
           <Link href="/membership" className={tertiary}>
             Join the club

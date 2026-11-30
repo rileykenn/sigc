@@ -1,19 +1,10 @@
-'use client';
+import { loadMapConfig } from '@/lib/mapConfig';
+import MapClient from './MapClient';
 
-import dynamic from 'next/dynamic';
+// Always read the latest saved config, so a change made in the Config panel
+// shows on the next visit without a redeploy.
+export const dynamic = 'force-dynamic';
 
-// The fallback matches the viewer's own loading cover exactly (dark ground,
-// same wording and type), so the handover from the chunk loading to the scene
-// loading is invisible rather than a flash of a different coloured screen.
-const CourseMapViewer = dynamic(() => import('@/components/map/CourseMapViewer'), {
-  ssr: false,
-  loading: () => (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-navy-950">
-      <p className="font-display text-2xl text-sand-50">Loading the course</p>
-    </div>
-  ),
-});
-
-export default function MapPage() {
-  return <CourseMapViewer />;
+export default async function MapPage() {
+  return <MapClient initialConfig={await loadMapConfig()} />;
 }

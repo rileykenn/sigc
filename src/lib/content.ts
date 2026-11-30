@@ -3,9 +3,11 @@ import { publicClient, readOrFallback } from '@/lib/supabase/public';
 import { holes as fallbackHoleData, courseRules as fallbackRuleBodies } from '@/data/courseData';
 import { membershipTypes as fallbackMembershipData } from '@/data/membership';
 import { SITE_DEFAULTS, type SiteSettings } from '@/lib/site';
+import { usablePhotoUrl } from '@/lib/photoUrl';
 import type {
   CompetitionRow,
   CourseRuleRow,
+  DirectorRow,
   GalleryImageRow,
   GallerySection,
   HoleRow,
@@ -120,6 +122,35 @@ export async function getSponsors(): Promise<SponsorRow[]> {
     .order('sort_order')
     .then(({ data, error }) => (error || !data ? [] : (data as SponsorRow[])));
   return readOrFallback<SponsorRow[]>(read, []);
+}
+
+// --- Directors ----------------------------------------------------------
+
+// Stray spaces never reach the page, and a photo address next/image cannot load
+// counts as no photo, so it can neither tip the board into photo mode with an
+// empty frame nor break the page.
+const tidyDirector = (d: DirectorRow): DirectorRow => ({
+  ...d,
+  name: d.name.replace(/\s+/g, ' ').trim(),
+  role: d.role.replace(/\s+/g, ' ').trim(),
+  photo_url: usablePhotoUrl(d.photo_url),
+});
+
+// No seeded fallback: the club enters its own board, and until it does the
+// About page leaves the section out rather than showing made-up people. A row
+// saved without a name is skipped, so a half-finished entry in the admin can
+// never reach the website.
+export async function getDirectors(): Promise<DirectorRow[]> {
+  const supabase = publicClient();
+  if (!supabase) return [];
+  const read = supabase
+    .from('directors')
+    .select('*')
+    .order('sort_order')
+    .then(({ data, error }) =>
+      error || !data ? [] : (data as DirectorRow[]).map(tidyDirector).filter((d) => d.name !== '')
+    );
+  return readOrFallback<DirectorRow[]>(read, []);
 }
 
 // --- Membership ---------------------------------------------------------

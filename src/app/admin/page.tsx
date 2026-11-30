@@ -83,7 +83,7 @@ export default async function AdminDashboard() {
           </h3>
           <p className="text-fairway-100 text-sm leading-relaxed mb-4">
             Everything here feeds the public website: homepage photos and text, the course guide,
-            news, the gallery, sponsors, rates, the events calendar and membership. Applications
+            news, the gallery, sponsors, the board of directors, rates, the events calendar and membership. Applications
             people submit online arrive under Member applications.
           </p>
           <p className="text-fairway-100 text-sm leading-relaxed mb-6">

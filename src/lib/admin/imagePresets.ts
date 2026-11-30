@@ -31,6 +31,10 @@ export const PRESETS = {
   photo43: { key: 'photo43', aspect: 4 / 3, maxWidth: 1440, fit: 'cover', preserveAlpha: false },
   // Sponsor logos sit object-contain on a cream tile: never cropped, alpha kept.
   logo: { key: 'logo', aspect: null, maxWidth: 640, maxHeight: 640, fit: 'contain', preserveAlpha: true },
+  // Board portraits on the About page: aspect-[4/5] frames at most 224px wide,
+  // so 800 covers a 3x screen. A 3/4 phone portrait loses only 6% and is
+  // trimmed without asking; anything wider or squarer opens the crop dialog.
+  portrait: { key: 'portrait', aspect: 4 / 5, maxWidth: 800, fit: 'cover', preserveAlpha: false },
 } satisfies Record<string, ImagePreset>;
 
 export type ImagePresetKey = keyof typeof PRESETS;

@@ -13,6 +13,7 @@ import {
   Newspaper,
   Images,
   Handshake,
+  UsersRound,
   Trophy,
   IdCard,
   Settings,
@@ -40,6 +41,7 @@ const navigation = [
       { name: 'News', href: '/admin/news', icon: Newspaper },
       { name: 'Gallery', href: '/admin/gallery', icon: Images },
       { name: 'Sponsors', href: '/admin/sponsors', icon: Handshake },
+      { name: 'Directors', href: '/admin/directors', icon: UsersRound },
     ],
   },
   {

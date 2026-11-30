@@ -106,6 +106,14 @@ export type SponsorRow = {
   sort_order: number;
 };
 
+export type DirectorRow = {
+  id: string;
+  name: string;
+  role: string;
+  photo_url: string | null;
+  sort_order: number;
+};
+
 export type MembershipTypeRow = {
   id: string;
   slug: string;

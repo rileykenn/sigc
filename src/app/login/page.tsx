@@ -1,10 +1,34 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight, Lock, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+
+// A password proves who someone is. Using the CMS also needs the account to be
+// on the admin list (public.admin_users), which is managed in Supabase.
+const NOT_AN_ADMIN =
+  'That account does not have access to the CMS. If you need it, ask whoever looks after the club website to add you.';
+
+// src/proxy.ts sends a signed-in account that is not an admin back here with
+// ?error=not-admin. This is its own small component because useSearchParams
+// needs a Suspense boundary to prerender, and the rest of the form does not.
+function SentBackNotice({ hidden }: { hidden: boolean }) {
+  const params = useSearchParams();
+  if (hidden || params.get('error') !== 'not-admin') return null;
+  return (
+    <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-100">
+      {NOT_AN_ADMIN}
+    </p>
+  );
+}
+
+// Where to go after signing in: a same-site path from ?next (the map's Config
+// button sends people here with ?next=/map), otherwise the CMS.
+function safeNext(next: string | null): string {
+  return next && next.startsWith('/') && !next.startsWith('//') ? next : '/admin';
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -31,7 +55,24 @@ export default function LoginPage() {
       return;
     }
 
-    router.push('/admin');
+    // Ask now, rather than letting /admin turn the account away, so the person
+    // gets a clear answer on this page. The proxy and the database enforce the
+    // same rule; this is only the explanation.
+    const { data: isAdmin, error: adminError } = await supabase.rpc('is_admin');
+    if (adminError || isAdmin !== true) {
+      // This browser only: a global sign-out would also end the account's
+      // sessions on other devices.
+      await supabase.auth.signOut({ scope: 'local' });
+      setError(
+        adminError
+          ? 'Your access could not be checked just now. Please try again in a moment.'
+          : NOT_AN_ADMIN
+      );
+      setLoading(false);
+      return;
+    }
+
+    router.push(safeNext(new URLSearchParams(window.location.search).get('next')));
     router.refresh();
   };
 
@@ -52,6 +93,10 @@ export default function LoginPage() {
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-4 shadow-sm shadow-navy-900/5 sm:rounded-2xl sm:px-10 ring-1 ring-navy-100">
           <form className="space-y-6" onSubmit={handleSubmit}>
+            <Suspense fallback={null}>
+              <SentBackNotice hidden={loading || error !== null} />
+            </Suspense>
+
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-navy-800">
                 Email address

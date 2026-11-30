@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { MapControls, Html, useTexture, TransformControls } from '@react-three/drei';
@@ -8,7 +8,6 @@ import type { MapControls as MapControlsImpl } from 'three-stdlib';
 import {
   markerToWorld,
   worldToMarker,
-  defaultCamera,
   MAP_WIDTH,
   MAP_HEIGHT,
   type HoleMarker,
@@ -40,6 +39,8 @@ export type { EditTarget };
 type MapSceneProps = {
   // the live config draft: markers, tees, props, routes, paint and look
   config: MapConfig;
+  // where the camera rests with no hole selected: the saved config's camera
+  home: MapConfig['camera'];
   // editor state while the config panel is open, null when it is closed
   editor: EditorState | null;
   selectedHole: number | null;
@@ -431,6 +432,7 @@ function FlightLine({
 /* ---------- Camera rig ---------- */
 
 function CameraRig({
+  home,
   selectedHole,
   markers,
   holeView,
@@ -440,6 +442,7 @@ function CameraRig({
   onReady,
   reducedMotion,
 }: {
+  home: MapConfig['camera'];
   selectedHole: number | null;
   markers: HoleMarker[];
   holeView: HoleView | null;
@@ -450,8 +453,10 @@ function CameraRig({
   reducedMotion?: boolean;
 }) {
   const camera = useThree((s) => s.camera);
-  const HOME_POS = useMemo(() => new THREE.Vector3(...defaultCamera.position), []);
-  const HOME_TARGET = useMemo(() => new THREE.Vector3(...defaultCamera.target), []);
+  // Read once: the home view comes from the config the page loaded with, so
+  // editing it in the panel does not throw the camera around mid-edit.
+  const [HOME_POS] = useState(() => new THREE.Vector3(...home.position));
+  const [HOME_TARGET] = useState(() => new THREE.Vector3(...home.target));
   const goal = useMemo(
     () => ({ pos: HOME_POS.clone(), target: HOME_TARGET.clone(), active: false }),
     [HOME_POS, HOME_TARGET]
@@ -618,6 +623,7 @@ function usePaintRaster(strokes: PaintStroke[]) {
 
 export default function MapScene({
   config,
+  home,
   editor,
   selectedHole,
   onSelectHole,
@@ -845,6 +851,7 @@ export default function MapScene({
       )}
 
       <CameraRig
+        home={home}
         selectedHole={cameraHole}
         markers={markers}
         holeView={holeView}

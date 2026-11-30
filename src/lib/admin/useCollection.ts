@@ -21,6 +21,9 @@ export function useCollection<T extends Row>(options: {
   const { table, order, blank, label } = options;
   const [rows, setRows] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
+  // Set when the first load fails, so a page can say so instead of showing its
+  // empty state and inviting entries that could never be saved.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -31,8 +34,10 @@ export function useCollection<T extends Row>(options: {
       .order(order)
       .then(({ data, error }) => {
         if (cancelled) return;
-        if (error) toast.error(`Could not load ${label}s`, { description: error.message });
-        else setRows(data as T[]);
+        if (error) {
+          toast.error(`Could not load ${label}s`, { description: error.message });
+          setLoadError(error.message);
+        } else setRows(data as T[]);
         setLoading(false);
       });
     return () => {
@@ -92,5 +97,5 @@ export function useCollection<T extends Row>(options: {
     return true;
   }, [rows, table, label]);
 
-  return { rows, setRows, loading, saving, add, update, move, remove, save };
+  return { rows, setRows, loading, loadError, saving, add, update, move, remove, save };
 }

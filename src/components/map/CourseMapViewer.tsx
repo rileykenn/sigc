@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { createClient } from '@/lib/supabase/client';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
@@ -15,7 +16,6 @@ import { PROP_LABELS } from './props/PropModel';
 import { downloadPlate, renderPlate, type PlateMeta } from './export/renderPlate';
 import { DEFAULT_EDITOR_STATE, type EditorState, type ExportSettings } from './ui/configTypes';
 import {
-  defaultMapConfig,
   worldToMarker,
   type CartRoute,
   type HoleView,
@@ -32,8 +32,22 @@ import {
   type TreeConfig,
 } from '@/data/holeMarkers';
 
-const CONFIG_PASSWORD = 'sigc26';
-const UNLOCK_KEY = 'sigc-config-unlocked';
+// Editing the map needs a CMS admin account (public.admin_users). The save
+// route and the map_config table check the same thing; this only decides
+// whether to open the panel or ask the visitor to sign in.
+async function checkIsAdmin(): Promise<boolean> {
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+    const { data, error } = await supabase.rpc('is_admin');
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
 
 function newId(kind: string) {
   return `${kind}-${Math.random().toString(36).slice(2, 7)}`;
@@ -117,17 +131,18 @@ function LoadingOverlay({ done }: { done: boolean }) {
   );
 }
 
-export default function CourseMapViewer() {
-  const [config, setConfig] = useState<MapConfig>(defaultMapConfig);
-  const [savedSnapshot, setSavedSnapshot] = useState<string>(() => JSON.stringify(defaultMapConfig));
+export default function CourseMapViewer({ initialConfig }: { initialConfig: MapConfig }) {
+  const [config, setConfig] = useState<MapConfig>(initialConfig);
+  const [savedSnapshot, setSavedSnapshot] = useState<string>(() => JSON.stringify(initialConfig));
   const [editor, setEditor] = useState<EditorState>(DEFAULT_EDITOR_STATE);
   const [selectedHole, setSelectedHole] = useState<number | null>(null);
   const [configOpen, setConfigOpen] = useState(false);
-  const [configUnlocked, setConfigUnlocked] = useState(
-    () => typeof window !== 'undefined' && sessionStorage.getItem(UNLOCK_KEY) === '1'
-  );
+  const [configUnlocked, setConfigUnlocked] = useState(false);
   const [askPassword, setAskPassword] = useState(false);
-  const [passwordInput, setPasswordInput] = useState('');
+  const [checkingAccess, setCheckingAccess] = useState(false);
+  useEffect(() => {
+    checkIsAdmin().then(setConfigUnlocked);
+  }, []);
   const [previewing, setPreviewing] = useState(false);
   const [draftCamera, setDraftCamera] = useState<CameraView | null>(null);
   const [saving, setSaving] = useState(false);
@@ -505,11 +520,14 @@ export default function CourseMapViewer() {
         headers: { 'Content-Type': 'application/json' },
         body: snapshot,
       });
-      if (!res.ok) throw new Error(await res.text());
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error ?? `Save failed (${res.status})`);
+      }
       setSavedSnapshot(snapshot);
-      toast.success('Map config saved.');
-    } catch {
-      toast.error('Could not save the config.');
+      toast.success('Map saved. Visitors will see it on their next visit.');
+    } catch (err) {
+      toast.error('Could not save the map.', { description: err instanceof Error ? err.message : undefined });
     } finally {
       setSaving(false);
     }
@@ -538,6 +556,7 @@ export default function CourseMapViewer() {
         <p className="font-display text-xl font-semibold">Course map</p>
         <Button
           buttonRef={configButtonRef}
+          disabled={checkingAccess}
           variant={configOpen ? 'accent' : 'onDark'}
           size="sm"
           icon={configUnlocked ? <Settings2 size={14} strokeWidth={1.5} /> : <Lock size={13} strokeWidth={1.5} />}
@@ -548,8 +567,19 @@ export default function CourseMapViewer() {
               setConfigOpen(true);
               setEditor(DEFAULT_EDITOR_STATE);
             } else {
-              setPasswordInput('');
-              setAskPassword(true);
+              // The visitor may have signed in in another tab since the page loaded.
+              setCheckingAccess(true);
+              checkIsAdmin()
+                .then((ok) => {
+                  setConfigUnlocked(ok);
+                  if (ok) {
+                    setConfigOpen(true);
+                    setEditor(DEFAULT_EDITOR_STATE);
+                  } else {
+                    setAskPassword(true);
+                  }
+                })
+                .finally(() => setCheckingAccess(false));
             }
           }}
         >
@@ -572,6 +602,7 @@ export default function CourseMapViewer() {
               <RendererBridge onReady={(api) => { exportApi.current = api; }} />
               <MapScene
                 config={config}
+                home={initialConfig.camera}
                 editor={sceneEditor}
                 selectedHole={selectedHole}
                 onSelectHole={setSelectedHole}
@@ -684,47 +715,29 @@ export default function CourseMapViewer() {
                 }
               }}
             >
-              <form
+              <div
                 onClick={(e) => e.stopPropagation()}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (passwordInput === CONFIG_PASSWORD) {
-                    setConfigUnlocked(true);
-                    sessionStorage.setItem(UNLOCK_KEY, '1');
-                    setAskPassword(false);
-                    setConfigOpen(true);
-                    setEditor(DEFAULT_EDITOR_STATE);
-                    toast.success('Config editor unlocked.');
-                  } else {
-                    toast.error('Wrong password.');
-                    setPasswordInput('');
-                  }
-                }}
                 className="w-[300px] border border-navy-950/15 bg-sand-50 p-5"
               >
                 <p id="config-password-title" className="flex items-center gap-2 font-display text-lg font-semibold text-navy-950">
                   <Lock size={15} strokeWidth={1.5} aria-hidden /> Config editor
                 </p>
-                <label htmlFor="config-password" className="mt-3 block text-xs font-medium text-navy-950">
-                  Password
-                </label>
-                <input
-                  id="config-password"
-                  type="password"
-                  autoFocus
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  className="mt-1 w-full rounded-none border border-navy-950/30 bg-white px-3 py-2 text-sm text-navy-950 focus:border-navy-950 focus:outline-none"
-                />
-                <div className="mt-3 flex gap-2">
+                <p className="mt-2 text-sm text-navy-950">
+                  Sign in with your club admin account to edit the course map.
+                </p>
+                <div className="mt-4 flex gap-2">
                   <Button variant="secondary" size="md" className="flex-1" onClick={closePassword}>
                     Cancel
                   </Button>
-                  <Button variant="primary" size="md" type="submit" className="flex-1">
-                    Unlock
-                  </Button>
+                  <Link
+                    href="/login?next=/map"
+                    autoFocus
+                    className="inline-flex min-h-11 flex-1 items-center justify-center bg-navy-950 px-4 text-sm font-medium text-sand-50 hover:bg-navy-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-950"
+                  >
+                    Sign in
+                  </Link>
                 </div>
-              </form>
+              </div>
             </div>
           )}
         </div>
