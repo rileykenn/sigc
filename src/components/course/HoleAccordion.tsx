@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { ChevronDown } from 'lucide-react';
+import { TEES, metresFrom } from '@/lib/tees';
 import type { HoleRow as Hole } from '@/lib/types';
 
 function HoleRow({ hole }: { hole: Hole }) {
@@ -24,7 +25,15 @@ function HoleRow({ hole }: { hole: Hole }) {
         <span className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-1.5">
           <span className="text-sm font-medium tabular-nums text-navy-900">Par {hole.par}</span>
           <span className="text-sm tabular-nums text-navy-900/70">Index {hole.stroke_index}</span>
-          <span className="text-sm tabular-nums text-navy-900/70">{hole.metres_men}m</span>
+          {TEES.map((tee) => {
+            const metres = metresFrom(hole, tee);
+            return metres > 0 ? (
+              <span key={tee.id} className="flex items-center gap-1.5 text-sm tabular-nums text-navy-900/70">
+                <span aria-hidden="true" className={`h-2 w-2 shrink-0 ${tee.chip}`} />
+                {tee.label} {metres}m
+              </span>
+            ) : null;
+          })}
         </span>
         <ChevronDown
           size={18}
@@ -46,10 +55,12 @@ function HoleRow({ hole }: { hole: Hole }) {
           </div>
         )}
         <p className="max-w-[62ch] text-sm leading-relaxed text-navy-900/70">{hole.description}</p>
-        <div className="mt-4 border-l-2 border-gold-500 pl-4">
-          <p className="text-sm font-medium text-navy-900">Local tip</p>
-          <p className="mt-1 max-w-[62ch] text-sm leading-relaxed text-navy-900/70">{hole.tip}</p>
-        </div>
+        {hole.tip.trim() && (
+          <div className="mt-4 border-l-2 border-gold-500 pl-4">
+            <p className="text-sm font-medium text-navy-900">Local tip</p>
+            <p className="mt-1 max-w-[62ch] text-sm leading-relaxed text-navy-900/70">{hole.tip}</p>
+          </div>
+        )}
       </div>
     </div>
   );

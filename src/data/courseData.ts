@@ -1,11 +1,11 @@
-// TODO: confirm hole descriptions + women's metres with Tracy (some source data looked inconsistent)
-
 export type HoleData = {
   number: number;
   par: number;
   strokeIndex: number;
-  metresMen: number;
-  metresWomen: number;
+  // Distance from each set of tees, in metres; 0 means not measured yet.
+  metresWhite: number;
+  metresBlue: number;
+  metresRed: number;
   description: string;
   tip: string;
 };
@@ -16,8 +16,8 @@ export const courseInfo = {
   slopeRating: 113,
   totalPar: 64,
   holes: 9,
-  totalMetresMen: 3849,
-  totalMetresWomen: 2340,
+  totalMetresBlue: 3849,
+  totalMetresRed: 2340,
   // not rendered publicly; the club says 1953. Confirm with Tracy what 1966 refers to.
   yearEstablished: 1966,
   designer: 'Club Members',
@@ -25,87 +25,100 @@ export const courseInfo = {
   preferredLies: 'Check the Local Rules board at the clubhouse',
 };
 
+// A copy of the hole guide as the club last saved it in the CMS (/admin/course),
+// taken on 9 December 2026. The website reads the holes table; this copy only
+// shows when Supabase is empty or unreachable, so refresh it after big edits.
+// The white tees had not been measured yet.
 export const holes: HoleData[] = [
   {
     number: 1,
     par: 4,
     strokeIndex: 2,
-    metresMen: 287,
-    metresWomen: 305,
-    description: 'A challenging opening hole with a tree-lined fairway. Accuracy off the tee matters here. Find the centre of the fairway for a clear approach to an elevated green.',
-    tip: 'Favour the right side off the tee to avoid the trees on the left.',
+    metresWhite: 0,
+    metresBlue: 287,
+    metresRed: 287,
+    description: 'A challenging opening hole that demands accuracy and thoughtful club selection, with a waterway crossing the fairway. The green slopes from back to front, making a well-placed approach essential. Beware of the hazard just beyond the green, which punishes any overhit shot.',
+    tip: 'Attempting to drive over the water is a high-risk strategy. A smarter approach is to position your tee shot 10–20 metres short of the waterway, leaving a comfortable and confident shot across. When approaching the green, it is better to finish slightly short than risk overshooting into the hazard lurking just beyond the back of the green.',
   },
   {
     number: 2,
     par: 4,
     strokeIndex: 5,
-    metresMen: 341,
-    metresWomen: 125,
-    description: 'The fairway runs straight between the gums and narrows as you near the green. The putting surface slopes from back to front, so staying below the hole makes life easier.',
-    tip: 'Keep your approach under the hole. Downhill putts here get away quickly.',
+    metresWhite: 0,
+    metresBlue: 341,
+    metresRed: 341,
+    description: 'The fairway runs uphill for a bit before 208 m down to the green. The putting surface slopes from left to right,',
+    tip: 'Once over the crest of the hill, favour the left-hand side of the fairway for a safer approach and a better angle into the green.',
   },
   {
     number: 3,
     par: 4,
     strokeIndex: 6,
-    metresMen: 288,
-    metresWomen: 330,
-    description: 'A dogleg right through native bushland. Wallabies are often spotted grazing along the left side.',
-    tip: 'A draw off the tee will cut the corner and leave a shorter approach.',
+    metresWhite: 0,
+    metresBlue: 288,
+    metresRed: 288,
+    description: 'A slight dogleg through native bushland. Wallabies are often spotted grazing along the left side.',
+    tip: 'A slight draw off the tee will help cut the corner and leave a shorter approach to the green. Regardless of the pin position, the safest option is to aim between the bunkers guarding either side of the green.',
   },
   {
     number: 4,
     par: 4,
     strokeIndex: 10,
-    metresMen: 225,
-    metresWomen: 270,
-    description: 'A shorter hole that rewards a well-placed tee shot. The fairway narrows through the trees before opening up to a generous green.',
-    tip: 'Leave the driver in the bag. A 3-wood or hybrid to the widest part of the fairway is the smart play.',
+    metresWhite: 0,
+    metresBlue: 225,
+    metresRed: 225,
+    description: 'A shorter hole that rewards a well-placed tee shot. The fairway narrows between two Fairway bunkers and a green that has a challenging bunker at its rear.',
+    tip: 'Leave the driver in the bag and opt for a 3-wood or hybrid. A well-placed tee shot between the bunkers, without going too long, will leave a comfortable 40–50 metre approach to the green. Be mindful of the bunkers guarding the back of the green when selecting your approach shot.',
   },
   {
     number: 5,
-    par: 4,
+    par: 3,
     strokeIndex: 18,
-    metresMen: 100,
-    metresWomen: 300,
-    description: 'A picturesque hole with kangaroos often lounging near the green. Straight hitting is essential with out-of-bounds on the right.',
-    tip: 'Aim left-centre off the tee. The green has a subtle left-to-right break.',
+    metresWhite: 0,
+    metresBlue: 100,
+    metresRed: 100,
+    description: 'A short but challenging hole. A bunker either sideof the green protecting it.',
+    tip: 'Regardless of the pin position, aim between the bunkers. Finishing just short of the green still leaves a manageable up-and-down opportunity. Avoid the bunkers guarding either side, as they have been known to derail an otherwise great round.',
   },
   {
     number: 6,
     par: 3,
     strokeIndex: 7,
-    metresMen: 150,
-    metresWomen: 110,
-    description: 'Short on the card, but the green is well guarded, with bunkers front-left demanding a precise shot.',
-    tip: 'The safest miss is right of the green, away from the bunkers.',
+    metresWhite: 0,
+    metresBlue: 150,
+    metresRed: 150,
+    description: 'Nice wide green with garden and water hazard behind.',
+    tip: '',
   },
   {
     number: 7,
-    par: 3,
+    par: 4,
     strokeIndex: 11,
-    metresMen: 230,
-    metresWomen: 400,
-    description: 'A sweeping hole through tall eucalypts, often played into the breeze. The green is generous and accepts a running shot.',
-    tip: 'Take enough club and swing smoothly. The breeze is stronger than it feels on the tee.',
+    metresWhite: 0,
+    metresBlue: 230,
+    metresRed: 230,
+    description: 'A slight dog leg to the right with bunkers protecting right side and hazard on left/right and back of green',
+    tip: 'Take advantage of the generous fairway to the left before it sweeps around to the right. A well-positioned tee shot will leave a comfortable 40–60 metre approach to the green. Once again, avoid overshooting the green, as it can quickly unravel an otherwise solid round.',
   },
   {
     number: 8,
-    par: 4,
+    par: 3,
     strokeIndex: 15,
-    metresMen: 165,
-    metresWomen: 135,
-    description: 'An elevated tee gives you a panoramic view of the surrounding bushland. The green is tiered, so being on the right level is crucial for a birdie putt.',
+    metresWhite: 0,
+    metresBlue: 165,
+    metresRed: 165,
+    description: 'A challenging hole with out of bounds left and right to a long green which has bunkers left and right of the middle.',
     tip: 'Check the pin position. Front pin plays a full club shorter than back pin.',
   },
   {
     number: 9,
     par: 3,
     strokeIndex: 16,
-    metresMen: 133,
-    metresWomen: 285,
-    description: 'A fitting finish that brings you back toward the clubhouse. The green is receptive and putts run true, a fair chance to close out the round before a cold drink at the bar.',
-    tip: 'Aim for the flag. The green accepts shots well and putting is true.',
+    metresWhite: 0,
+    metresBlue: 133,
+    metresRed: 133,
+    description: 'A fitting finish that brings you back toward the clubhouse. \nIt takes a good tee shot to hit the green. With a deep bunkers to the right, step back to roll the ball into the rough on the right.',
+    tip: 'Aim for the flag. The green accepts shots well and putting is true. And if you are going to miss, miss short as the bunker on the right is deep, and the rough at the left hard to get our of.',
   },
 ];
 

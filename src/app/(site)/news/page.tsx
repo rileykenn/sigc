@@ -8,14 +8,14 @@ import { NEWS_CATEGORIES, NEWS_CATEGORY_LABELS, type NewsCategory } from '@/lib/
 
 export const metadata: Metadata = {
   title: 'News and results | Sussex Inlet Golf Club',
-  description: 'Competition results and notices from around Sussex Inlet Golf Club: members, ladies and veterans.',
+  description: 'Competition results and notices from around Sussex Inlet Golf Club: members, women and veterans.',
 };
 
 export const revalidate = 300;
 
 const sectionBlurbs: Record<NewsCategory, string> = {
   members: 'Club competition results, member announcements and general club news.',
-  ladies: "Wednesday competition results, ladies' events and upcoming fixtures.",
+  women: "Wednesday competition results, women's events and upcoming fixtures.",
   vets: 'Tuesday veterans competition results and upcoming events.',
 };
 

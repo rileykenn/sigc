@@ -18,11 +18,17 @@ import {
 } from '@/components/admin/ui';
 import { PRESETS } from '@/lib/admin/imagePresets';
 import { useCollection } from '@/lib/admin/useCollection';
+import { TEES } from '@/lib/tees';
 import type { CourseRuleRow, HoleRow } from '@/lib/types';
 
 // Whole numbers only, and never NaN, so a cleared box reads as 0 rather than
 // writing null into a not-null column.
 const num = (value: string) => Math.max(0, Math.round(Number(value) || 0));
+
+// "blue and red": the tees the 3D course map shows.
+const MAP_TEES = TEES.filter((t) => t.onMap)
+  .map((t) => t.label.toLowerCase())
+  .join(' and ');
 
 export default function CourseGuidePage() {
   const blankHole = useCallback(
@@ -30,8 +36,9 @@ export default function CourseGuidePage() {
       number: 0,
       par: 4,
       stroke_index: 1,
-      metres_men: 0,
-      metres_women: 0,
+      metres_white: 0,
+      metres_blue: 0,
+      metres_red: 0,
       description: '',
       tip: '',
       photo_url: null,
@@ -52,7 +59,7 @@ export default function CourseGuidePage() {
 
       <Card
         title="Hole by hole"
-        description="Par, index and metres feed the scorecard. The description and tip appear when a hole is opened."
+        description={`Par, index and tee distances feed the scorecard, and the ${MAP_TEES} distances also show on the 3D course map. Leave a tee at 0 until it is measured; it stays off the website until then. The description and tip appear when a hole is opened.`}
         action={<AddButton onClick={holes.add} label="Add hole" />}
       >
         {holes.loading ? (
@@ -68,7 +75,7 @@ export default function CourseGuidePage() {
                   <DeleteButton onClick={() => holes.remove(hole, `hole ${hole.number}`)} label="Delete hole" />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+                <div className="grid grid-cols-3 gap-4">
                   <Field label="Hole">
                     <input
                       type="number"
@@ -93,22 +100,23 @@ export default function CourseGuidePage() {
                       className={input}
                     />
                   </Field>
-                  <Field label="Metres (men)">
-                    <input
-                      type="number"
-                      value={hole.metres_men}
-                      onChange={(e) => holes.update(hole.id, { metres_men: num(e.target.value) })}
-                      className={input}
-                    />
-                  </Field>
-                  <Field label="Metres (women)">
-                    <input
-                      type="number"
-                      value={hole.metres_women}
-                      onChange={(e) => holes.update(hole.id, { metres_women: num(e.target.value) })}
-                      className={input}
-                    />
-                  </Field>
+                </div>
+
+                {/* White, blue, red: the order the course guide lists them in.
+                    items-end keeps the boxes level when one label wraps. */}
+                <div className="mt-4 grid grid-cols-3 items-end gap-4">
+                  {TEES.map((tee) => (
+                    <Field key={tee.id} label={`${tee.label} tees (m)`}>
+                      <input
+                        type="number"
+                        value={hole[tee.column]}
+                        onChange={(e) =>
+                          holes.update(hole.id, { [tee.column]: num(e.target.value) } as Partial<HoleRow>)
+                        }
+                        className={input}
+                      />
+                    </Field>
+                  ))}
                 </div>
 
                 <div className="mt-4 space-y-4">
@@ -128,7 +136,7 @@ export default function CourseGuidePage() {
                   </Field>
                   <ImageField
                     label="Hole photo"
-                    hint="Optional. Shown when someone opens this hole on the course page."
+                    hint="Optional. Shown when someone opens this hole on the course page, and at the top of its card on the 3D course map in place of the drone still."
                     value={hole.photo_url ?? ''}
                     onChange={(url) => holes.update(hole.id, { photo_url: url || null })}
                     folder="holes"

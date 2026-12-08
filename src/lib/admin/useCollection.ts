@@ -86,13 +86,23 @@ export function useCollection<T extends Row>(options: {
     setSaving(true);
     const source = override ?? rows;
     const payload = source.map((r, i) => ('sort_order' in r ? { ...r, sort_order: i + 1 } : r));
-    const { error } = await createClient().from(table).upsert(payload);
+    // A row added in the browser lacks the columns the database fills in
+    // itself, such as news.created_at, while the rows loaded from it carry
+    // them. By default a bulk upsert writes NULL into those gaps, which a
+    // NOT NULL column rejects, failing the whole save the moment a second row
+    // is added. defaultToNull: false fills them from the column defaults
+    // instead, and select() hands every row back as stored, so a row added
+    // this session carries those columns from then on and a second save
+    // leaves them alone.
+    const { data, error } = await createClient().from(table).upsert(payload, { defaultToNull: false }).select();
     setSaving(false);
     if (error) {
       toast.error(`Could not save ${label}s`, { description: error.message });
       return false;
     }
-    setRows(payload as T[]);
+    // Keep the on-screen order; take each row's stored copy where there is one.
+    const stored = new Map(((data ?? []) as T[]).map((r) => [r.id, r]));
+    setRows(payload.map((r) => stored.get(r.id) ?? r) as T[]);
     toast.success('Saved', { description: 'The live website will show your changes within five minutes.' });
     return true;
   }, [rows, table, label]);

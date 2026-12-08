@@ -164,8 +164,17 @@ export const SETTING_GROUPS: SettingGroup[] = [
       { key: 'course_slope', label: 'Slope rating', type: 'text', value: '113' },
       { key: 'course_par', label: 'Total par', type: 'text', value: '64' },
       { key: 'course_holes', label: 'Number of holes', type: 'text', value: '9' },
-      { key: 'course_metres_men', label: "Total metres, men's tees", type: 'text', value: '3849' },
-      { key: 'course_metres_women', label: "Total metres, women's tees", type: 'text', value: '2340' },
+      // The course page shows the first of these totals that is filled in,
+      // white first. Same order as the tees in src/lib/tees.ts.
+      {
+        key: 'course_metres_white',
+        label: 'Total metres, white tees',
+        type: 'text',
+        hint: 'For 18 holes. Leave blank until the white tees are measured; until then the course page shows the blue tees total.',
+        value: '',
+      },
+      { key: 'course_metres_blue', label: 'Total metres, blue tees', type: 'text', hint: 'For 18 holes.', value: '2069' },
+      { key: 'course_metres_red', label: 'Total metres, red tees', type: 'text', hint: 'For 18 holes.', value: '2069' },
       { key: 'course_grass', label: 'Grass type', type: 'text', value: 'Couch/Kikuyu fairways, Bent grass greens' },
       {
         key: 'course_preferred_lies',

@@ -54,8 +54,11 @@ export type HoleRow = {
   number: number;
   par: number;
   stroke_index: number;
-  metres_men: number;
-  metres_women: number;
+  // Distance from each set of tees, in metres; 0 means not measured yet.
+  // src/lib/tees.ts names them and sets their order.
+  metres_white: number;
+  metres_blue: number;
+  metres_red: number;
   description: string;
   tip: string;
   photo_url: string | null;
@@ -77,12 +80,12 @@ export type CompetitionRow = {
   sort_order: number;
 };
 
-export const NEWS_CATEGORIES = ['members', 'ladies', 'vets'] as const;
+export const NEWS_CATEGORIES = ['members', 'women', 'vets'] as const;
 export type NewsCategory = (typeof NEWS_CATEGORIES)[number];
 
 export const NEWS_CATEGORY_LABELS: Record<NewsCategory, string> = {
   members: 'Members',
-  ladies: 'Ladies',
+  women: 'Women',
   vets: 'Veterans',
 };
 

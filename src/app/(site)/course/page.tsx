@@ -5,6 +5,7 @@ import PageHeader from '@/components/PageHeader';
 import HoleAccordion from '@/components/course/HoleAccordion';
 import { getCourseRules, getHoles } from '@/lib/content';
 import { getSettings } from '@/lib/content';
+import { TEES, metresFrom, teesWithDistances } from '@/lib/tees';
 
 export const metadata: Metadata = {
   title: 'The course | Sussex Inlet Golf Club',
@@ -17,18 +18,39 @@ const primaryOnLight =
 
 export const revalidate = 300;
 
+// A scorecard cell for a distance the club has not entered yet.
+function NotMeasured() {
+  return (
+    <>
+      <span aria-hidden="true">–</span>
+      <span className="sr-only">Not measured yet</span>
+    </>
+  );
+}
+
 export default async function CoursePage() {
   const [holes, courseRules, s] = await Promise.all([getHoles(), getCourseRules(), getSettings()]);
   // Scorecard totals are added up from the holes, so they can never disagree
   // with the row above them.
   const totalPar = holes.reduce((sum, h) => sum + h.par, 0);
-  const totalMetresMen = holes.reduce((sum, h) => sum + h.metres_men, 0);
+  // One scorecard row per set of tees with distances entered, white first.
+  const tees = teesWithDistances(holes);
+  // "white, blue and red"
+  const teeNames = tees
+    .map((t) => t.label.toLowerCase())
+    .join(', ')
+    .replace(/, ([^,]*)$/, ' and $1');
+  // The 18-hole length from the first set of tees with a total filled in,
+  // named so the figure cannot be taken for another tee's.
+  const length = TEES.map((tee) => ({ tee, value: (s[`course_metres_${tee.id}`] ?? '').trim() })).find(
+    (t) => t.value !== ''
+  );
   const stats = [
     { label: 'Holes', value: s.course_holes },
     { label: 'Par (18 holes)', value: s.course_par },
     { label: 'Rating', value: s.course_rating },
     { label: 'Slope', value: s.course_slope },
-    { label: 'Metres, 18 holes (men)', value: s.course_metres_men },
+    ...(length ? [{ label: `Metres, 18 holes (${length.tee.label.toLowerCase()} tees)`, value: length.value }] : []),
   ];
 
   return (
@@ -79,8 +101,13 @@ export default async function CoursePage() {
           <h2 className="font-display text-3xl font-semibold tracking-tight text-navy-950 [text-wrap:balance] sm:text-4xl">
             Scorecard
           </h2>
-          <p className="mt-3 leading-relaxed text-navy-900/75">White tees, measured in metres.</p>
-          <div className="mt-8 overflow-x-auto border border-navy-950/15 bg-white">
+          {tees.length > 0 && (
+            <p className="mt-3 leading-relaxed text-navy-900/75">Distances in metres from the {teeNames} tees.</p>
+          )}
+          {/* relative: the screen-reader-only text in unmeasured cells is
+              absolutely positioned, and must stay inside this scroller rather
+              than widening the page. */}
+          <div className="relative mt-8 overflow-x-auto border border-navy-950/15 bg-white">
             <table className="w-full min-w-[640px] text-sm tabular-nums">
               <thead>
                 <tr className="border-b border-navy-950/60">
@@ -111,7 +138,7 @@ export default async function CoursePage() {
                     {totalPar}
                   </td>
                 </tr>
-                <tr className="border-b border-navy-950/10">
+                <tr className={tees.length > 0 ? 'border-b border-navy-950/10' : undefined}>
                   <th scope="row" className="px-4 py-3 text-left font-normal text-navy-900/70">
                     Index
                   </th>
@@ -122,19 +149,34 @@ export default async function CoursePage() {
                   ))}
                   <td className="bg-sand-100 px-4 py-3" />
                 </tr>
-                <tr>
-                  <th scope="row" className="px-4 py-3 text-left font-normal text-navy-900/70">
-                    Men (m)
-                  </th>
-                  {holes.map((h) => (
-                    <td key={h.number} className="px-3 py-3 text-center text-navy-900/70">
-                      {h.metres_men}
-                    </td>
-                  ))}
-                  <td className="bg-sand-100 px-4 py-3 text-center font-semibold text-navy-950">
-                    {totalMetresMen.toLocaleString()}
-                  </td>
-                </tr>
+                {tees.map((tee, i) => {
+                  // A total is only shown once every hole has a distance, so a
+                  // tee the club is part-way through measuring cannot show a
+                  // short course.
+                  const complete = holes.every((h) => metresFrom(h, tee) > 0);
+                  const total = holes.reduce((sum, h) => sum + metresFrom(h, tee), 0);
+                  return (
+                    <tr key={tee.id} className={i < tees.length - 1 ? 'border-b border-navy-950/10' : undefined}>
+                      <th scope="row" className="px-4 py-3 text-left font-normal text-navy-900/70">
+                        <span className="flex items-center gap-2 whitespace-nowrap">
+                          <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 ${tee.chip}`} />
+                          {tee.label} tees
+                        </span>
+                      </th>
+                      {holes.map((h) => {
+                        const metres = metresFrom(h, tee);
+                        return (
+                          <td key={h.number} className="px-3 py-3 text-center text-navy-900/70">
+                            {metres > 0 ? metres : <NotMeasured />}
+                          </td>
+                        );
+                      })}
+                      <td className="bg-sand-100 px-4 py-3 text-center font-semibold text-navy-950">
+                        {complete ? total.toLocaleString() : <NotMeasured />}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

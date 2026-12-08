@@ -31,6 +31,7 @@ import {
   type TerrainConfig,
   type TreeConfig,
 } from '@/data/holeMarkers';
+import type { HoleRow } from '@/lib/types';
 
 // Editing the map needs a CMS admin account (public.admin_users). The save
 // route and the map_config table check the same thing; this only decides
@@ -131,7 +132,7 @@ function LoadingOverlay({ done }: { done: boolean }) {
   );
 }
 
-export default function CourseMapViewer({ initialConfig }: { initialConfig: MapConfig }) {
+export default function CourseMapViewer({ initialConfig, holes }: { initialConfig: MapConfig; holes: HoleRow[] }) {
   const [config, setConfig] = useState<MapConfig>(initialConfig);
   const [savedSnapshot, setSavedSnapshot] = useState<string>(() => JSON.stringify(initialConfig));
   const [editor, setEditor] = useState<EditorState>(DEFAULT_EDITOR_STATE);
@@ -171,6 +172,10 @@ export default function CourseMapViewer({ initialConfig }: { initialConfig: MapC
 
   const configMode = configOpen;
   const dirty = JSON.stringify(config) !== savedSnapshot;
+
+  // The open hole's card shows the hole guide as saved at /admin/course. A
+  // marker with no hole of that number in the guide flies there without one.
+  const selectedHoleData = selectedHole === null ? undefined : holes.find((h) => h.number === selectedHole);
 
   const contextHole = configMode ? editor.editHole : selectedHole;
   const contextLens: LensConfig =
@@ -641,8 +646,8 @@ export default function CourseMapViewer({ initialConfig }: { initialConfig: MapC
 
         <div className="pointer-events-none absolute inset-0 z-20">
           <AnimatePresence>
-            {!configMode && selectedHole !== null && (
-              <HolePanel key="hole-panel" hole={selectedHole} onClose={() => setSelectedHole(null)} />
+            {!configMode && selectedHoleData && (
+              <HolePanel key="hole-panel" hole={selectedHoleData} onClose={() => setSelectedHole(null)} />
             )}
           </AnimatePresence>
 

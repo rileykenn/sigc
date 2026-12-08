@@ -9,7 +9,7 @@ import { getSettings } from '@/lib/content';
 export const metadata: Metadata = {
   title: 'Competition days | Sussex Inlet Golf Club',
   description:
-    'Weekly competition days at Sussex Inlet Golf Club: men on Sundays, ladies on Wednesdays and veterans on Tuesdays. Saturdays stay open for social rounds and visitors.',
+    'Weekly competition days at Sussex Inlet Golf Club: men on Sundays, women on Wednesdays and veterans on Tuesdays. Saturdays stay open for social rounds and visitors.',
 };
 
 export const revalidate = 300;
@@ -20,7 +20,7 @@ export default async function CompetitionsPage() {
     <>
       <PageHeader
         title="Competition days"
-        intro="Sunday is competition day at Sussex Inlet. Ladies play Wednesdays and veterans Tuesdays, and Saturdays stay open for social rounds and visitors."
+        intro="Sunday is competition day at Sussex Inlet. Women play Wednesdays and veterans Tuesdays, and Saturdays stay open for social rounds and visitors."
       />
 
       <section className="bg-white py-16 sm:py-24">

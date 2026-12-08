@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import type { MapConfig } from '@/data/holeMarkers';
+import type { HoleRow } from '@/lib/types';
 
 // The fallback matches the viewer's own loading cover exactly (dark ground,
 // same wording and type), so the handover from the chunk loading to the scene
@@ -15,6 +16,6 @@ const CourseMapViewer = dynamic(() => import('@/components/map/CourseMapViewer')
   ),
 });
 
-export default function MapClient({ initialConfig }: { initialConfig: MapConfig }) {
-  return <CourseMapViewer initialConfig={initialConfig} />;
+export default function MapClient({ initialConfig, holes }: { initialConfig: MapConfig; holes: HoleRow[] }) {
+  return <CourseMapViewer initialConfig={initialConfig} holes={holes} />;
 }

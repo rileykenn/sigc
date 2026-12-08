@@ -21,7 +21,7 @@ export const clubColors: Record<string, { bg: string; text: string; dot: string 
 export const clubLabels: Record<string, string> = {
   AGU: "Men's",
   Vets: 'Veterans',
-  WGA: 'Ladies',
+  WGA: "Women's",
   Gents: 'Thursday gents',
   OHW: 'One hit wonders',
   General: 'Club',
